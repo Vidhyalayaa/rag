@@ -1,7 +1,7 @@
 # AI/ML Intern Backend Task — Sprint Tracker
 
 **Last updated:** 2026-12-02  
-**Overall status:** Planning complete; implementation not started
+**Overall status:** Implementation in progress; Sprint 1 complete
 
 ## Status key
 
@@ -18,7 +18,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|
 | Requirements and implementation plan | Completed | See [instructions.md](./instructions.md). |
 | Sprint tracking | Completed | This file is the progress tracker. |
-| Implementation | Not started | No application code or dependencies have been created yet. |
+| Implementation | In progress | FastAPI configuration and application shell are implemented; ingestion and RAG features have not started. |
 | Stack and behavior decisions | In progress | PostgreSQL, Qdrant, Google, UTC, and record-only confirmed bookings are selected; exact Google model IDs remain open. |
 
 ## Decisions to confirm
@@ -36,7 +36,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 | Sprint | Focus | Status | Exit check |
 |---|---|---|---|
 | 0 | Confirm decisions and initialize | In progress | Dependencies install and a minimal test runs. |
-| 1 | Configuration and application shell | Not started | App starts with test configuration and health checks pass. |
+| 1 | Configuration and application shell | Completed | App starts with test configuration and health checks pass. |
 | 2 | Persistence foundation | Not started | Document metadata and a booking can be stored and read in tests. |
 | 3 | File validation and extraction | Not started | PDF and TXT yield normalized text or explicit useful errors. |
 | 4 | Chunking | Not started | Both strategies produce deterministic, bounded, source-traceable chunks. |
@@ -57,24 +57,24 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [x] Record booking behavior: UTC; persist only after confirmation; no calendar integration.
 - [ ] Confirm booking-intent trigger and confirmation wording/state.
 - [ ] Select concrete Google chat/embedding model IDs and verify embedding dimensions.
-- [ ] Create the Python project skeleton and package layout.
-- [ ] Add dependency management, formatting/linting, typing, and test configuration.
-- [ ] Add `.env.example` with placeholders only and verify secret files are ignored.
+- [x] Create the Python project skeleton and package layout.
+- [x] Add dependency management, formatting/linting, typing, and test configuration.
+- [x] Add `.env.example` with placeholders only and verify secret files are ignored.
 
 **Status:** In progress  
-**Blockers/notes:** Stack and core booking rules are selected. Concrete Google model IDs, booking-intent behavior, and project initialization remain.
+**Blockers/notes:** Project setup and the application shell are complete. Concrete Google model IDs and booking-intent behavior remain open; they do not block the shell.
 **Exit check:** A clean environment installs dependencies and runs a minimal test.
 
 ### Sprint 1 — Configuration and application shell
 
-- [ ] Add typed settings loaded from environment variables.
-- [ ] Add the FastAPI application factory and versioned router.
-- [ ] Add consistent API error responses and request validation behavior.
-- [ ] Add `/health`.
-- [ ] Add an application startup test.
+- [x] Add typed settings loaded from environment variables.
+- [x] Add the FastAPI application factory and versioned router.
+- [x] Add consistent API error responses and request validation behavior.
+- [x] Add `/health`.
+- [x] Add application tests for startup/health and error handling.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** Completed  
+**Blockers/notes:** Local `.env` contains no credentials; Google model IDs are intentionally unset until selected.  
 **Exit check:** API starts with test configuration and health checks pass.
 
 ### Sprint 2 — Persistence foundation
@@ -226,15 +226,15 @@ Complete these small work units in dependency order. A task should be marked com
   - Acceptance: date/time interpretation and when a booking is saved are unambiguous.
 - [ ] **0.4b Confirm booking-intent behavior.** Proposed default: start collecting details after clear booking intent and clarify ambiguous requests.
   - Acceptance: behavior for unsolicited booking details, ambiguous intent, and confirmation wording is agreed.
-- [ ] **0.5 Create package layout.**
+- [x] **0.5 Create package layout.**
   - Acceptance: API, settings, schemas, services, repositories, and provider adapters have clear locations.
-- [ ] **0.6 Add project/dependency configuration.**
+- [x] **0.6 Add project/dependency configuration.**
   - Acceptance: dependencies are pinned or bounded according to the chosen package manager and install in a clean environment.
-- [ ] **0.7 Add quality-tool configuration.**
+- [x] **0.7 Add quality-tool configuration.**
   - Acceptance: formatter, linter, type checker, and pytest commands are defined and runnable.
-- [ ] **0.8 Add safe local configuration files.**
+- [x] **0.8 Add safe local configuration files.**
   - Acceptance: `.env.example` contains placeholders only and `.gitignore` excludes real environment files, caches, and local secrets.
-- [ ] **0.9 Establish the test baseline.**
+- [x] **0.9 Establish the test baseline.**
   - Acceptance: a minimal test runs using the documented command with no external API credentials.
 
 **Exit check:** A clean environment installs dependencies and runs a minimal test.
@@ -242,19 +242,19 @@ Complete these small work units in dependency order. A task should be marked com
 ### Sprint 1 — Configuration and application shell
 
 **Depends on:** Sprint 0.  
-**Status:** Not started.
+**Status:** Completed.
 
-- [ ] **1.1 Define typed application settings.**
+- [x] **1.1 Define typed application settings.**
   - Acceptance: service URLs, credentials, limits, model names, and runtime settings are loaded from environment/configuration with validation.
-- [ ] **1.2 Define application construction.**
+- [x] **1.2 Define application construction.**
   - Acceptance: an application factory creates the FastAPI app without requiring live provider calls during import.
-- [ ] **1.3 Add versioned routing.**
+- [x] **1.3 Add versioned routing.**
   - Acceptance: API routes are grouped under the agreed version prefix.
-- [ ] **1.4 Define stable error models.**
+- [x] **1.4 Define stable error models.**
   - Acceptance: validation and application errors use a consistent response shape and do not return stack traces.
-- [ ] **1.5 Add health endpoint.**
+- [x] **1.5 Add health endpoint.**
   - Acceptance: `/health` responds with a minimal status and does not reveal credentials or internal configuration.
-- [ ] **1.6 Add shell tests.**
+- [x] **1.6 Add shell tests.**
   - Acceptance: tests cover health response, app creation, and representative invalid request handling.
 
 **Exit check:** API starts with test configuration and health checks pass.
@@ -507,3 +507,4 @@ Complete these small work units in dependency order. A task should be marked com
 |---|---|
 | 2026-12-02 | Created `instructions.md` and this sprint tracker. Implementation has not started. |
 | 2026-12-02 | Confirmed PostgreSQL, Qdrant, Google LLM/embeddings, UTC, and record-only confirmed bookings. Exact Google model IDs and booking-intent behavior remain to be selected. |
+| 2026-12-02 | Set up ignored local `.env` plus `.env.example`; completed Sprint 1 API shell. Ruff, mypy, and all 4 pytest tests pass. |

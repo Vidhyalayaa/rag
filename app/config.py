@@ -1,0 +1,33 @@
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "PalmMind AI Backend"
+    environment: Literal["development", "test", "production"] = "development"
+    api_v1_prefix: str = "/api/v1"
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/palmmind"
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: SecretStr | None = None
+    qdrant_collection: str = "documents"
+    redis_url: str = "redis://localhost:6379/0"
+    google_api_key: SecretStr | None = None
+    google_chat_model: str | None = None
+    google_embedding_model: str | None = None
+    upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    redis_ttl_seconds: int = Field(default=86_400, gt=0)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

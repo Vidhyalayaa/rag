@@ -1,0 +1,1 @@
+"""PalmMind backend application."""
