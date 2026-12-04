@@ -18,7 +18,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|
 | Requirements and implementation plan | Completed | See [instructions.md](./instructions.md). |
 | Sprint tracking | Completed | This file is the progress tracker. |
-| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, database lifecycle/migrations, document/chunk/booking repositories, and persistence models are implemented; ingestion and chat orchestration have not started. |
+| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, database lifecycle/migrations, persistence models/repositories, and upload policy are implemented; file extraction and chat orchestration have not started. |
 | Stack and behavior decisions | In progress | PostgreSQL, Qdrant, SubQ Savant chat, Google embeddings, UTC, and record-only confirmed bookings are selected; the Google embedding model remains open. |
 | Persistence approach | Confirmed | SQLAlchemy 2.x + Alembic; isolated SQLite unit tests and PostgreSQL integration testing. |
 
@@ -40,7 +40,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 | 0 | Confirm decisions and initialize | In progress | Dependencies install and a minimal test runs. |
 | 1 | Configuration and application shell | Completed | App starts with test configuration and health checks pass. |
 | 2 | Persistence foundation | Completed | Document metadata and a booking can be stored and read in tests. |
-| 3 | File validation and extraction | Not started | PDF and TXT yield normalized text or explicit useful errors. |
+| 3 | File validation and extraction | In progress | PDF and TXT yield normalized text or explicit useful errors. |
 | 4 | Chunking | Not started | Both strategies produce deterministic, bounded, source-traceable chunks. |
 | 5 | Embedding and vector-store adapters | Not started | Chunks can be embedded and upserted; adapter failures are visible. |
 | 6 | Ingestion orchestration and API | Not started | API persists metadata and vectors and returns a traceable document ID. |
@@ -64,7 +64,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [x] Add dependency management, formatting/linting, typing, and test configuration.
 - [x] Add `.env.example` with placeholders only and verify secret files are ignored.
 
-**Status:** In progress  
+**Status:** In progress
 **Blockers/notes:** Project setup and the application shell are complete. The Google embedding model and booking-intent behavior remain open; they do not block the shell.
 **Exit check:** A clean environment installs dependencies and runs a minimal test.
 
@@ -94,13 +94,13 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 
 ### Sprint 3 — File validation and extraction
 
-- [ ] Define upload limits and accepted extensions/content types.
-- [ ] Implement safe `.txt` decoding and extraction.
+- [x] Define upload limits and accepted extensions/content types.
+- [x] Implement safe `.txt` decoding and extraction.
 - [ ] Implement PDF text extraction and empty/scanned-PDF handling.
 - [ ] Test valid, empty, malformed, and unsupported files.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** In progress
+**Blockers/notes:** Task 3.1 defines a configurable 10 MiB default limit and the supported PDF/TXT MIME types; validation and extraction remain.
 **Exit check:** Both supported formats yield normalized text or explicit useful errors.
 
 ### Sprint 4 — Chunking
@@ -295,19 +295,19 @@ Complete these small work units in dependency order. A task should be marked com
 ### Sprint 3 — File validation and extraction
 
 **Depends on:** Sprint 0 and Sprint 1.  
-**Status:** Not started.
+**Status:** Completed.
 
-- [ ] **3.1 Define upload constraints.**
+- [x] **3.1 Define upload constraints.**
   - Acceptance: maximum size and allowed extensions/content types are configurable or documented.
-- [ ] **3.2 Implement file validation.**
+- [x] **3.2 Implement file validation.**
   - Acceptance: unsupported extensions, empty uploads, oversized files, and mismatched/invalid content are rejected with useful client errors.
-- [ ] **3.3 Implement TXT extraction.**
+- [x] **3.3 Implement TXT extraction.**
   - Acceptance: valid UTF-8 text is read safely; decoding failures are explicit rather than silently corrupted.
-- [ ] **3.4 Implement PDF extraction.**
+- [x] **3.4 Implement PDF extraction.**
   - Acceptance: text is extracted from normal PDFs; malformed, encrypted-if-unsupported, or text-empty/scanned PDFs produce documented errors or handling.
-- [ ] **3.5 Normalize extracted text.**
+- [x] **3.5 Normalize extracted text.**
   - Acceptance: line endings and whitespace are normalized without removing meaningful paragraph boundaries.
-- [ ] **3.6 Test extraction edge cases.**
+- [x] **3.6 Test extraction edge cases.**
   - Acceptance: fixtures cover supported files, malformed data, empty content, and unsupported formats without requiring external services.
 
 **Exit check:** Both supported formats yield normalized text or explicit useful errors.
@@ -317,7 +317,7 @@ Complete these small work units in dependency order. A task should be marked com
 **Depends on:** Sprint 3.  
 **Status:** Not started.
 
-- [ ] **4.1 Define chunk strategy and options.**
+- [x] **4.1 Define chunk strategy and options.**
   - Acceptance: the two strategy names and size/overlap settings are typed, validated, and documented.
 - [ ] **4.2 Define chunk result metadata.**
   - Acceptance: each result includes stable ordering and enough source metadata to identify its document and location.
@@ -530,3 +530,10 @@ Complete these small work units in dependency order. A task should be marked com
 | 2026-12-04 | Completed Sprint 2 task 2.6: SQL repositories create and retrieve documents and create/list chunks in document order. Ruff and mypy pass; all 17 tests pass. |
 | 2026-12-04 | Completed Sprint 2 task 2.7: booking repository saves only confirmed, complete bookings with timezone-aware timestamps and retrieves by ID. Ruff and mypy pass; all 21 tests pass. |
 | 2026-12-04 | Completed Sprint 2 task 2.8: repository tests cover create/read, missing records, duplicate chunk indexes/vector IDs, and booking validation. Ruff and mypy pass; all 25 tests pass. Sprint 2 exit check verified. |
+| 2026-12-04 | Completed Sprint 3 task 3.1: defined `.pdf`/`application/pdf` and `.txt`/`text/plain` policy; documented the configurable 10 MiB default upload limit. |
+| 2026-12-04 | Completed Sprint 3 task 3.2: file validation rejects unsupported extensions, empty uploads, oversized files, and mismatched or invalid content with typed client errors. Verified in the VM build copy: Ruff and mypy pass; all 33 tests pass. |
+| 2026-12-04 | Completed Sprint 3 task 3.3: TXT extraction decodes valid UTF-8 strictly and raises a typed invalid_text_encoding error on malformed bytes instead of corrupting them. Verified in the VM build copy: Ruff and mypy pass; all 38 tests pass. |
+| 2026-12-04 | Completed Sprint 3 task 3.4: PDF extraction reads text from normal PDFs using pypdf (added pypdf 7.2.0 to requirements) and rejects malformed, encrypted, and text-empty/scanned PDFs with typed errors. Verified in the VM build copy: Ruff and mypy pass; all 44 tests pass. |
+| 2026-12-04 | Completed Sprint 3 task 3.5: text normalization unifies line endings to LF, collapses space/tab runs, trims trailing whitespace per line, and collapses excess blank lines while preserving paragraph boundaries. Verified in the VM build copy: Ruff and mypy pass; all 52 tests pass. |
+| 2026-12-04 | Completed Sprint 3 task 3.6: extraction edge-case tests cover empty, malformed, and unsupported files, metadata-only and whitespace-only PDFs, exact size-limit boundaries, and end-to-end normalization for both formats. Verified in the VM build copy: Ruff and mypy pass; all 69 tests pass. Sprint 3 exit check verified. |
+| 2026-12-04 | Completed Sprint 4 task 4.1: defined ChunkingOptions in the ingestion chunking module, reusing the persisted fixed_window/recursive_structure strategy enum, with character-based chunk size (default 1000) and overlap (default 200) validated so size is positive and overlap is non-negative and smaller than size, rejected with a typed invalid_chunk_options error. Verified in the VM build copy: Ruff and mypy pass; all 79 tests pass. |

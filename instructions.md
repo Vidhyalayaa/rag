@@ -9,6 +9,7 @@ Build a clean, typed backend for document ingestion and conversational retrieval
 ### Document ingestion
 
 - Provide a REST endpoint to upload `.pdf` and `.txt` files.
+- Accept `.pdf` as `application/pdf` and `.txt` as `text/plain`; default maximum upload size is 10 MiB and is configurable with `UPLOAD_MAX_BYTES`.
 - Validate file type and reject empty, unsupported, or invalid files with useful HTTP errors.
 - Extract readable text from both supported formats.
 - Let the caller select one of two chunking strategies:
