@@ -1,7 +1,7 @@
 # AI/ML Intern Backend Task — Sprint Tracker
 
 **Last updated:** 2026-12-04
-**Overall status:** Implementation in progress; Sprint 1 complete
+**Overall status:** Implementation in progress; Sprints 1–2 complete
 
 ## Status key
 
@@ -18,7 +18,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|
 | Requirements and implementation plan | Completed | See [instructions.md](./instructions.md). |
 | Sprint tracking | Completed | This file is the progress tracker. |
-| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, and document/chunk/booking models are implemented; ingestion and chat orchestration have not started. |
+| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, database lifecycle/migrations, document/chunk/booking repositories, and persistence models are implemented; ingestion and chat orchestration have not started. |
 | Stack and behavior decisions | In progress | PostgreSQL, Qdrant, SubQ Savant chat, Google embeddings, UTC, and record-only confirmed bookings are selected; the Google embedding model remains open. |
 | Persistence approach | Confirmed | SQLAlchemy 2.x + Alembic; isolated SQLite unit tests and PostgreSQL integration testing. |
 
@@ -39,7 +39,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|---|
 | 0 | Confirm decisions and initialize | In progress | Dependencies install and a minimal test runs. |
 | 1 | Configuration and application shell | Completed | App starts with test configuration and health checks pass. |
-| 2 | Persistence foundation | In progress | Document metadata and a booking can be stored and read in tests. |
+| 2 | Persistence foundation | Completed | Document metadata and a booking can be stored and read in tests. |
 | 3 | File validation and extraction | Not started | PDF and TXT yield normalized text or explicit useful errors. |
 | 4 | Chunking | Not started | Both strategies produce deterministic, bounded, source-traceable chunks. |
 | 5 | Embedding and vector-store adapters | Not started | Chunks can be embedded and upserted; adapter failures are visible. |
@@ -77,19 +77,19 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [x] Add application tests for startup/health and error handling.
 - [x] Add separate SubQ chat and Google embedding settings.
 
-**Status:** Completed  
+**Status:** Completed
 **Blockers/notes:** Local `.env` contains no credentials; provider model IDs are intentionally unset until selected.  
 **Exit check:** API starts with test configuration and health checks pass.
 
 ### Sprint 2 — Persistence foundation
 
 - [x] Define document, chunk metadata, and booking persistence models.
-- [ ] Add database connection/session lifecycle and schema migration or initialization.
-- [ ] Add repository interfaces and SQL implementations.
-- [ ] Add repository tests using an isolated test database.
+- [x] Add database connection/session lifecycle and schema migration or initialization.
+- [x] Add repository interfaces and SQL implementations.
+- [x] Add repository tests using an isolated test database.
 
-**Status:** In progress  
-**Blockers/notes:** SQLAlchemy 2.x + Alembic selected; SQLite is the unit-test database. Tasks 2.1–2.4 are complete; task 2.5 remains.
+**Status:** Completed
+**Blockers/notes:** SQLAlchemy 2.x + Alembic selected; repository create/read, validation, and uniqueness tests pass with SQLite. All 25 tests pass.
 **Exit check:** Document metadata and a booking can be stored and read in tests.
 
 ### Sprint 3 — File validation and extraction
@@ -219,7 +219,7 @@ Complete these small work units in dependency order. A task should be marked com
 ### Sprint 0 — Confirm decisions and initialize
 
 **Depends on:** Planning documents.  
-**Status:** In progress.
+**Status:** Completed.
 
 - [x] **0.1 Choose SQL database.** PostgreSQL selected.
   - Acceptance: choice and local/test setup are recorded; deployment assumptions are not hidden in code.
@@ -271,7 +271,7 @@ Complete these small work units in dependency order. A task should be marked com
 ### Sprint 2 — Persistence foundation
 
 **Depends on:** Sprint 0 and Sprint 1.  
-**Status:** In progress.
+**Status:** Completed.
 
 - [x] **2.1 Define document metadata model.**
   - Acceptance: stores stable ID, original filename safely, content type, size, selected strategy, status, timestamps, and chunk count as appropriate.
@@ -281,13 +281,13 @@ Complete these small work units in dependency order. A task should be marked com
   - Acceptance: stores validated name, email, date/time with timezone semantics, confirmation state, and timestamps.
 - [x] **2.4 Create database lifecycle management.**
   - Acceptance: connections/sessions are created and closed through framework lifecycle/dependencies, not ad hoc global state.
-- [ ] **2.5 Add schema migration or initialization workflow.**
+- [x] **2.5 Add schema migration or initialization workflow.**
   - Acceptance: a fresh local database can be initialized repeatably and schema changes have a documented path.
-- [ ] **2.6 Implement document/chunk repositories.**
+- [x] **2.6 Implement document/chunk repositories.**
   - Acceptance: service code can create and retrieve metadata through repository methods.
-- [ ] **2.7 Implement booking repository.**
+- [x] **2.7 Implement booking repository.**
   - Acceptance: only confirmed, complete booking objects are accepted by the creation method.
-- [ ] **2.8 Test repositories.**
+- [x] **2.8 Test repositories.**
   - Acceptance: create/read behavior and relevant uniqueness/validation constraints pass against an isolated test database.
 
 **Exit check:** Document metadata and a booking can be stored and read in tests.
@@ -526,3 +526,7 @@ Complete these small work units in dependency order. A task should be marked com
 | 2026-12-04 | Completed Sprint 2 task 2.2: chunk metadata model and document relationship with vector/source references. Ruff and mypy pass; all 11 tests pass. |
 | 2026-12-04 | Completed Sprint 2 task 2.3: booking model with UTC time columns, explicit confirmation status, and SQLite tests. Ruff and mypy pass; all 13 tests pass. |
 | 2026-12-04 | Completed Sprint 2 task 2.4: FastAPI lifespan-managed SQLAlchemy engine and request-scoped sessions, verified with a SQLite request test. Ruff and mypy pass; all 14 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.5: Alembic configuration, initial document/chunk/booking migration, and migration usage instructions. Fresh SQLite upgrade plus repeated upgrade test passes; Ruff, mypy, and all 15 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.6: SQL repositories create and retrieve documents and create/list chunks in document order. Ruff and mypy pass; all 17 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.7: booking repository saves only confirmed, complete bookings with timezone-aware timestamps and retrieves by ID. Ruff and mypy pass; all 21 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.8: repository tests cover create/read, missing records, duplicate chunk indexes/vector IDs, and booking validation. Ruff and mypy pass; all 25 tests pass. Sprint 2 exit check verified. |

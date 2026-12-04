@@ -51,6 +51,7 @@ Build a clean, typed backend for document ingestion and conversational retrieval
 - Pytest for unit and API/integration tests.
 
 Do not hard-code credentials. Keep model IDs and service URLs configurable.
+Apply database changes with `.venv/bin/alembic upgrade head`; see [migrations/README](./migrations/README) for revision workflow.
 
 ## 5. Design and quality requirements
 
