@@ -54,6 +54,7 @@ Do not hard-code credentials. Keep model IDs and service URLs configurable.
 
 ## 5. Design and quality requirements
 
+- Do not add code comments or docstrings; keep code self-explanatory.
 - Keep route handlers thin; put orchestration in services and external calls behind small adapters.
 - Use dependency injection/configuration for database, vector-store, Redis, embedding, and LLM clients.
 - Make ingestion traceable and retry-conscious: persist a document ID, chunk IDs, strategy, and source metadata; avoid creating duplicate records on a retry where feasible.

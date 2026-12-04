@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 from datetime import datetime
 from enum import Enum as PythonEnum
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -11,9 +14,12 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.db.models.chunk import Chunk
 
 
 class ChunkingStrategy(str, PythonEnum):
@@ -74,4 +80,9 @@ class Document(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
+    )
+    chunks: Mapped[list[Chunk]] = relationship(
+        "Chunk",
+        back_populates="document",
+        cascade="all, delete-orphan",
     )

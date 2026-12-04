@@ -1,6 +1,6 @@
 # AI/ML Intern Backend Task — Sprint Tracker
 
-**Last updated:** 2026-12-02  
+**Last updated:** 2026-12-04
 **Overall status:** Implementation in progress; Sprint 1 complete
 
 ## Status key
@@ -18,7 +18,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|
 | Requirements and implementation plan | Completed | See [instructions.md](./instructions.md). |
 | Sprint tracking | Completed | This file is the progress tracker. |
-| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, and document metadata model are implemented; ingestion and chat orchestration have not started. |
+| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, and document/chunk/booking models are implemented; ingestion and chat orchestration have not started. |
 | Stack and behavior decisions | In progress | PostgreSQL, Qdrant, SubQ Savant chat, Google embeddings, UTC, and record-only confirmed bookings are selected; the Google embedding model remains open. |
 | Persistence approach | Confirmed | SQLAlchemy 2.x + Alembic; isolated SQLite unit tests and PostgreSQL integration testing. |
 
@@ -83,13 +83,13 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 
 ### Sprint 2 — Persistence foundation
 
-- [ ] Define document, chunk metadata, and booking persistence models.
+- [x] Define document, chunk metadata, and booking persistence models.
 - [ ] Add database connection/session lifecycle and schema migration or initialization.
 - [ ] Add repository interfaces and SQL implementations.
 - [ ] Add repository tests using an isolated test database.
 
 **Status:** In progress  
-**Blockers/notes:** SQLAlchemy 2.x + Alembic selected; SQLite is the unit-test database. Working on task 2.1 only.  
+**Blockers/notes:** SQLAlchemy 2.x + Alembic selected; SQLite is the unit-test database. Tasks 2.1–2.4 are complete; task 2.5 remains.
 **Exit check:** Document metadata and a booking can be stored and read in tests.
 
 ### Sprint 3 — File validation and extraction
@@ -275,11 +275,11 @@ Complete these small work units in dependency order. A task should be marked com
 
 - [x] **2.1 Define document metadata model.**
   - Acceptance: stores stable ID, original filename safely, content type, size, selected strategy, status, timestamps, and chunk count as appropriate.
-- [ ] **2.2 Define chunk metadata model.**
+- [x] **2.2 Define chunk metadata model.**
   - Acceptance: each chunk maps to a document and vector ID and can retain ordering/source location metadata.
-- [ ] **2.3 Define booking model.**
+- [x] **2.3 Define booking model.**
   - Acceptance: stores validated name, email, date/time with timezone semantics, confirmation state, and timestamps.
-- [ ] **2.4 Create database lifecycle management.**
+- [x] **2.4 Create database lifecycle management.**
   - Acceptance: connections/sessions are created and closed through framework lifecycle/dependencies, not ad hoc global state.
 - [ ] **2.5 Add schema migration or initialization workflow.**
   - Acceptance: a fresh local database can be initialized repeatably and schema changes have a documented path.
@@ -523,3 +523,6 @@ Complete these small work units in dependency order. A task should be marked com
 | 2026-12-02 | Revalidated provider settings: Ruff, mypy, and all 4 pytest tests pass; Sprint 1 remains complete. |
 | 2026-12-02 | Added a mock-tested SubQ Savant adapter (`subq-savant-1.4`). The local SubQ key was checked without displaying or sending it; Ruff, mypy, and all 7 tests pass. |
 | 2026-12-04 | Completed Sprint 2 task 2.1: SQLAlchemy document metadata model and SQLite round-trip/constraint tests. Ruff and mypy pass; all 9 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.2: chunk metadata model and document relationship with vector/source references. Ruff and mypy pass; all 11 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.3: booking model with UTC time columns, explicit confirmation status, and SQLite tests. Ruff and mypy pass; all 13 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.4: FastAPI lifespan-managed SQLAlchemy engine and request-scoped sessions, verified with a SQLite request test. Ruff and mypy pass; all 14 tests pass. |

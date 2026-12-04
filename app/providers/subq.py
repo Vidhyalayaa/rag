@@ -8,11 +8,11 @@ from app.config import Settings
 
 
 class SubQConfigurationError(ValueError):
-    """Raised when required SubQ settings are missing or invalid."""
+    pass
 
 
 class SubQProviderError(RuntimeError):
-    """Raised when SubQ cannot return a usable chat completion."""
+    pass
 
 
 class ChatMessage(BaseModel):
