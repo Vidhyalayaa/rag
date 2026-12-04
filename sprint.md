@@ -18,15 +18,17 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|
 | Requirements and implementation plan | Completed | See [instructions.md](./instructions.md). |
 | Sprint tracking | Completed | This file is the progress tracker. |
-| Implementation | In progress | FastAPI configuration and application shell are implemented; ingestion and RAG features have not started. |
-| Stack and behavior decisions | In progress | PostgreSQL, Qdrant, Google, UTC, and record-only confirmed bookings are selected; exact Google model IDs remain open. |
+| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, and document metadata model are implemented; ingestion and chat orchestration have not started. |
+| Stack and behavior decisions | In progress | PostgreSQL, Qdrant, SubQ Savant chat, Google embeddings, UTC, and record-only confirmed bookings are selected; the Google embedding model remains open. |
+| Persistence approach | Confirmed | SQLAlchemy 2.x + Alembic; isolated SQLite unit tests and PostgreSQL integration testing. |
 
 ## Decisions to confirm
 
 - [x] SQL database: PostgreSQL.
 - [x] Vector database: Qdrant.
-- [x] LLM and embedding provider: Google.
-- [ ] Select exact Google chat and embedding model IDs and verify the embedding dimensions.
+- [x] Chat provider: SubQ; embedding provider: Google.
+- [x] SubQ chat model: `subq-savant-1.4`.
+- [ ] Select the Google embedding model and verify its dimensions.
 - [x] Booking timezone: UTC.
 - [x] Booking behavior: store a complete, explicitly confirmed booking request; no calendar integration.
 - [ ] Confirm booking-intent behavior; proposed default is to start collecting details only after clear interview-booking intent.
@@ -37,14 +39,14 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|---|
 | 0 | Confirm decisions and initialize | In progress | Dependencies install and a minimal test runs. |
 | 1 | Configuration and application shell | Completed | App starts with test configuration and health checks pass. |
-| 2 | Persistence foundation | Not started | Document metadata and a booking can be stored and read in tests. |
+| 2 | Persistence foundation | In progress | Document metadata and a booking can be stored and read in tests. |
 | 3 | File validation and extraction | Not started | PDF and TXT yield normalized text or explicit useful errors. |
 | 4 | Chunking | Not started | Both strategies produce deterministic, bounded, source-traceable chunks. |
 | 5 | Embedding and vector-store adapters | Not started | Chunks can be embedded and upserted; adapter failures are visible. |
 | 6 | Ingestion orchestration and API | Not started | API persists metadata and vectors and returns a traceable document ID. |
 | 7 | Retrieval and prompt construction | Not started | Query retrieval and explicit prompt assembly work. |
 | 8 | Redis conversation memory | Not started | Conversation history is ordered and isolated by conversation ID. |
-| 9 | Custom RAG chat endpoint | Not started | Multi-turn RAG works without `RetrievalQAChain`. |
+| 9 | Custom RAG chat endpoint | In progress (adapter slice) | Multi-turn RAG works without `RetrievalQAChain`. |
 | 10 | Booking conversation flow | Not started | Only complete, validated, confirmed bookings are stored. |
 | 11 | Integration and operational readiness | Not started | Local dependencies and end-to-end flows are verifiable. |
 | 12 | Documentation and submission polish | Not started | Definition of done passes and repository is submission-ready. |
@@ -53,16 +55,17 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 
 ### Sprint 0 — Confirm decisions and initialize
 
-- [x] Record the selected stack: PostgreSQL, Qdrant, and Google for LLM/embeddings.
+- [x] Record the selected stack: PostgreSQL, Qdrant, SubQ for chat, and Google for embeddings.
 - [x] Record booking behavior: UTC; persist only after confirmation; no calendar integration.
 - [ ] Confirm booking-intent trigger and confirmation wording/state.
-- [ ] Select concrete Google chat/embedding model IDs and verify embedding dimensions.
+- [x] Select SubQ Savant model `subq-savant-1.4`.
+- [ ] Select a Google embedding model and verify its dimensions.
 - [x] Create the Python project skeleton and package layout.
 - [x] Add dependency management, formatting/linting, typing, and test configuration.
 - [x] Add `.env.example` with placeholders only and verify secret files are ignored.
 
 **Status:** In progress  
-**Blockers/notes:** Project setup and the application shell are complete. Concrete Google model IDs and booking-intent behavior remain open; they do not block the shell.
+**Blockers/notes:** Project setup and the application shell are complete. The Google embedding model and booking-intent behavior remain open; they do not block the shell.
 **Exit check:** A clean environment installs dependencies and runs a minimal test.
 
 ### Sprint 1 — Configuration and application shell
@@ -72,9 +75,10 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [x] Add consistent API error responses and request validation behavior.
 - [x] Add `/health`.
 - [x] Add application tests for startup/health and error handling.
+- [x] Add separate SubQ chat and Google embedding settings.
 
 **Status:** Completed  
-**Blockers/notes:** Local `.env` contains no credentials; Google model IDs are intentionally unset until selected.  
+**Blockers/notes:** Local `.env` contains no credentials; provider model IDs are intentionally unset until selected.  
 **Exit check:** API starts with test configuration and health checks pass.
 
 ### Sprint 2 — Persistence foundation
@@ -84,8 +88,8 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [ ] Add repository interfaces and SQL implementations.
 - [ ] Add repository tests using an isolated test database.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** In progress  
+**Blockers/notes:** SQLAlchemy 2.x + Alembic selected; SQLite is the unit-test database. Working on task 2.1 only.  
 **Exit check:** Document metadata and a booking can be stored and read in tests.
 
 ### Sprint 3 — File validation and extraction
@@ -159,13 +163,14 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 ### Sprint 9 — Custom RAG chat endpoint
 
 - [ ] Define chat request/response schemas.
-- [ ] Define the LLM client protocol and selected provider adapter.
+- [x] Implement the isolated SubQ Savant adapter with typed messages and response validation.
+- [ ] Define a provider-neutral LLM client protocol and wire it for dependency injection.
 - [ ] Implement orchestration: load history, retrieve, compose prompt, generate, append history.
 - [ ] Add `POST /api/v1/chat` and source references.
 - [ ] Test follow-up context, no retrieved documents, provider errors, and memory errors.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** In progress  
+**Blockers/notes:** The SubQ adapter was built as an isolated slice ahead of the retrieval and memory dependencies; no live API request was made.  
 **Exit check:** Multi-turn RAG works without `RetrievalQAChain`.
 
 ### Sprint 10 — Booking conversation flow
@@ -220,8 +225,10 @@ Complete these small work units in dependency order. A task should be marked com
   - Acceptance: choice and local/test setup are recorded; deployment assumptions are not hidden in code.
 - [x] **0.2 Choose vector database.** Qdrant selected.
   - Acceptance: selected service has a local/development connection approach and supports vector upsert and similarity search.
-- [ ] **0.3 Select concrete Google LLM and embedding models.**
-  - Acceptance: model IDs, required environment settings, and embedding dimensions are verified; no credentials are added to source control.
+- [x] **0.3a Select SubQ chat model.** `subq-savant-1.4` selected.
+  - Acceptance: model ID is configurable and matches the documented SubQ chat endpoint.
+- [ ] **0.3b Select Google embedding model.**
+  - Acceptance: model ID and embedding dimensions are verified; credentials stay out of source control.
 - [x] **0.4 Record confirmed booking rules.** Use UTC; persist only a complete booking after user confirmation; do not connect a calendar.
   - Acceptance: date/time interpretation and when a booking is saved are unambiguous.
 - [ ] **0.4b Confirm booking-intent behavior.** Proposed default: start collecting details after clear booking intent and clarify ambiguous requests.
@@ -256,15 +263,17 @@ Complete these small work units in dependency order. A task should be marked com
   - Acceptance: `/health` responds with a minimal status and does not reveal credentials or internal configuration.
 - [x] **1.6 Add shell tests.**
   - Acceptance: tests cover health response, app creation, and representative invalid request handling.
+- [x] **1.7 Add selected provider settings.**
+  - Acceptance: SubQ chat credentials/model and Google embedding credentials/model are independently configurable without storing credentials in source.
 
 **Exit check:** API starts with test configuration and health checks pass.
 
 ### Sprint 2 — Persistence foundation
 
 **Depends on:** Sprint 0 and Sprint 1.  
-**Status:** Not started.
+**Status:** In progress.
 
-- [ ] **2.1 Define document metadata model.**
+- [x] **2.1 Define document metadata model.**
   - Acceptance: stores stable ID, original filename safely, content type, size, selected strategy, status, timestamps, and chunk count as appropriate.
 - [ ] **2.2 Define chunk metadata model.**
   - Acceptance: each chunk maps to a document and vector ID and can retain ordering/source location metadata.
@@ -414,8 +423,10 @@ Complete these small work units in dependency order. A task should be marked com
 
 - [ ] **9.1 Define chat request/response schemas.**
   - Acceptance: conversation ID and message are validated; response carries answer, ID, sources, and optional booking state.
-- [ ] **9.2 Define LLM protocol and provider adapter.**
-  - Acceptance: provider calls are typed and configurable; errors and malformed outputs are explicit.
+- [x] **9.2a Implement SubQ provider adapter.**
+  - Acceptance: adapter sends typed messages to the documented chat-completions endpoint, validates responses, and reports provider errors without exposing response bodies or credentials.
+- [ ] **9.2b Define provider-neutral LLM protocol and dependency wiring.**
+  - Acceptance: orchestration can use the chat provider without importing its vendor-specific implementation.
 - [ ] **9.3 Implement chat orchestration service.**
   - Acceptance: order is explicit—load history, retrieve context, compose prompt, generate answer, then persist turn.
 - [ ] **9.4 Add source references.**
@@ -506,5 +517,9 @@ Complete these small work units in dependency order. A task should be marked com
 | Date | Update |
 |---|---|
 | 2026-12-02 | Created `instructions.md` and this sprint tracker. Implementation has not started. |
-| 2026-12-02 | Confirmed PostgreSQL, Qdrant, Google LLM/embeddings, UTC, and record-only confirmed bookings. Exact Google model IDs and booking-intent behavior remain to be selected. |
-| 2026-12-02 | Set up ignored local `.env` plus `.env.example`; completed Sprint 1 API shell. Ruff, mypy, and all 4 pytest tests pass. |
+| 2026-12-02 | Confirmed PostgreSQL, Qdrant, UTC, and record-only confirmed bookings. Exact Google model IDs and booking-intent behavior remain to be selected. |
+| 2026-12-02 | Set up ignored local `.env` plus `.env.example`; completed the initial Sprint 1 API shell. Ruff, mypy, and all 4 pytest tests passed. |
+| 2026-12-02 | Switched planned chat provider to SubQ and retained Google for embeddings. Added separate empty SubQ/Google environment settings; no key was saved or sent. |
+| 2026-12-02 | Revalidated provider settings: Ruff, mypy, and all 4 pytest tests pass; Sprint 1 remains complete. |
+| 2026-12-02 | Added a mock-tested SubQ Savant adapter (`subq-savant-1.4`). The local SubQ key was checked without displaying or sending it; Ruff, mypy, and all 7 tests pass. |
+| 2026-12-04 | Completed Sprint 2 task 2.1: SQLAlchemy document metadata model and SQLite round-trip/constraint tests. Ruff and mypy pass; all 9 tests pass. |

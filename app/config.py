@@ -21,8 +21,10 @@ class Settings(BaseSettings):
     qdrant_api_key: SecretStr | None = None
     qdrant_collection: str = "documents"
     redis_url: str = "redis://localhost:6379/0"
+    subq_api_key: SecretStr | None = None
+    subq_base_url: str = "https://api.subq.ai/v1"
+    subq_chat_model: str = "subq-savant-1.4"
     google_api_key: SecretStr | None = None
-    google_chat_model: str | None = None
     google_embedding_model: str | None = None
     upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
     redis_ttl_seconds: int = Field(default=86_400, gt=0)

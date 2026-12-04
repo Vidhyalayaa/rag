@@ -43,7 +43,8 @@ Build a clean, typed backend for document ingestion and conversational retrieval
 
 - FastAPI + Pydantic for the API and schemas.
 - PostgreSQL for document metadata and bookings, Qdrant for vectors, and Redis for conversation memory.
-- Google services for the LLM and embeddings. Select and verify concrete model IDs and embedding dimensions before implementing the provider adapter; configure them through environment variables.
+- SQLAlchemy 2.x with Alembic for SQL persistence and migrations; use SQLite for isolated unit tests and PostgreSQL for integration testing.
+- SubQ Savant (`subq-savant-1.4`) for conversational LLM requests and Google for embeddings. Select and verify the Google embedding model ID and dimensions before implementing its adapter; configure credentials and models through environment variables.
 - Store complete, validated, explicitly confirmed booking requests in the database. Do not integrate an external calendar unless the scope is later changed.
 - Interpret booking date/time using UTC.
 - Docker Compose for local Redis, Qdrant, and SQL services.
