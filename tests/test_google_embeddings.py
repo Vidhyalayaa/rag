@@ -78,6 +78,91 @@ def test_empty_input_returns_without_a_request() -> None:
     assert embed(make_settings(), [], httpx.MockTransport(respond)) == []
 
 
+def test_large_input_is_split_into_provider_sized_batches() -> None:
+    batch_sizes: list[int] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        request_count = len(json.loads(request.content)["requests"])
+        batch_sizes.append(request_count)
+        return httpx.Response(
+            200,
+            json={"embeddings": [{"values": [0.1, 0.2, 0.3, 0.4]} for _ in range(request_count)]},
+        )
+
+    vectors = embed(
+        make_settings(),
+        [f"text {index}" for index in range(150)],
+        httpx.MockTransport(respond),
+    )
+
+    assert len(vectors) == 150
+    assert batch_sizes == [40, 40, 40, 30]
+
+
+def test_rate_limited_batch_is_retried_after_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("app.providers.embeddings.asyncio.sleep", fake_sleep)
+    responses = [
+        httpx.Response(429, json={"error": "quota"}),
+        httpx.Response(200, json={"embeddings": [{"values": [0.1, 0.2, 0.3, 0.4]}]}),
+    ]
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        del request
+        return responses.pop(0)
+
+    vectors = embed(make_settings(), ["text"], httpx.MockTransport(respond))
+
+    assert vectors == [[0.1, 0.2, 0.3, 0.4]]
+    assert waits == [60.0]
+
+
+def test_fallback_model_is_used_when_primary_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fail_if_slept(seconds: float) -> None:
+        raise AssertionError(f"Unexpected backoff before trying the fallback: {seconds}")
+
+    monkeypatch.setattr("app.providers.embeddings.asyncio.sleep", fail_if_slept)
+    models: list[str] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        model = str(request.url).split("/models/")[1].split(":")[0]
+        models.append(model)
+        if model == "gemini-embedding-001":
+            return httpx.Response(429, json={"error": "quota"})
+        return httpx.Response(200, json={"embeddings": [{"values": [0.1, 0.2, 0.3, 0.4]}]})
+
+    settings = make_settings(google_embedding_fallback_models="text-embedding-004")
+
+    vectors = embed(settings, ["text"], httpx.MockTransport(respond))
+
+    assert vectors == [[0.1, 0.2, 0.3, 0.4]]
+    assert models == ["gemini-embedding-001", "text-embedding-004"]
+
+
+def test_exhausted_rate_limit_retries_report_quota(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_sleep(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr("app.providers.embeddings.asyncio.sleep", fake_sleep)
+    attempts = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        del request
+        attempts.append(1)
+        return httpx.Response(429, json={"error": "quota"})
+
+    with pytest.raises(EmbeddingProviderError, match="quota exceeded"):
+        embed(make_settings(), ["text"], httpx.MockTransport(respond))
+
+    assert len(attempts) == 3
+
+
 def test_blank_text_is_rejected() -> None:
     def respond(request: httpx.Request) -> httpx.Response:
         raise AssertionError(f"Unexpected request: {request.url}")

@@ -10,6 +10,7 @@ class DocumentUploadResponse(BaseModel):
     document_id: UUID
     status: DocumentStatus
     chunk_count: int
+    processing_seconds: float
 
 
 class DocumentResponse(BaseModel):

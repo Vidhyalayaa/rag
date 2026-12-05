@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     google_embedding_model: str | None = None
     google_embedding_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     google_embedding_dimensions: int = Field(default=768, gt=0)
+    google_embedding_fallback_models: str = ""
     upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
     retrieval_default_limit: int = Field(default=5, gt=0)
     retrieval_max_limit: int = Field(default=20, gt=0)

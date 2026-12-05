@@ -126,6 +126,9 @@ def test_multi_turn_chat_uses_history_and_returns_sources(tmp_path: Path) -> Non
     second_prompt = [message.content for message in llm.calls[1]]
     assert "What is the policy?" in second_prompt
     assert "first answer" in second_prompt
+    first_prompt = " ".join(message.content for message in llm.calls[0])
+    assert "ONLY from the document context" in first_prompt
+    assert "pradipbhatt.com.np" in first_prompt
     assert [item.role for item in history] == ["user", "assistant", "user", "assistant"]
 
 

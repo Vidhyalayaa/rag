@@ -1,3 +1,5 @@
+import logging
+import time
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
@@ -28,6 +30,13 @@ class IngestionError(RuntimeError):
     pass
 
 
+logger = logging.getLogger("palmmind.ingestion")
+
+
+def _elapsed_ms(started: float) -> int:
+    return round((time.perf_counter() - started) * 1000)
+
+
 class IngestionService:
     def __init__(
         self,
@@ -52,6 +61,7 @@ class IngestionService:
         content: bytes,
         strategy: ChunkingStrategy,
     ) -> Document:
+        started = time.perf_counter()
         upload = validate_upload(filename, content_type, content, self._max_upload_bytes)
         text = normalize_text(self._extract_text(upload.extension, content))
         chunks = chunk_text(
@@ -68,11 +78,31 @@ class IngestionService:
                 "The document contains no chunkable text",
                 status.HTTP_400_BAD_REQUEST,
             )
+        logger.info(
+            "ingestion stage=prepared format=%s size_bytes=%s chars=%s chunks=%s elapsed_ms=%s",
+            upload.extension,
+            upload.size_bytes,
+            len(text),
+            len(chunks),
+            _elapsed_ms(started),
+        )
 
         try:
             vectors = await self._embedding_client.embed_texts([chunk.text for chunk in chunks])
         except EmbeddingProviderError as exc:
+            logger.warning(
+                "ingestion stage=embedding_failed chunks=%s reason=%s elapsed_ms=%s",
+                len(chunks),
+                exc,
+                _elapsed_ms(started),
+            )
             raise IngestionError("Embedding generation failed") from exc
+        logger.info(
+            "ingestion stage=embedded chunks=%s vectors=%s elapsed_ms=%s",
+            len(chunks),
+            len(vectors),
+            _elapsed_ms(started),
+        )
 
         document = Document(
             original_filename=upload.filename,
@@ -96,6 +126,12 @@ class IngestionService:
             )
         ChunkRepository(self._session).add_many(chunk_rows)
         self._session.commit()
+        logger.info(
+            "ingestion stage=metadata_persisted document_id=%s chunks=%s elapsed_ms=%s",
+            document.id,
+            len(chunk_rows),
+            _elapsed_ms(started),
+        )
 
         records = [
             VectorRecord(
@@ -114,12 +150,30 @@ class IngestionService:
             await self._vector_store.ensure_ready()
             await self._vector_store.upsert(records)
         except VectorStoreError as exc:
+            logger.warning(
+                "ingestion stage=vector_failed document_id=%s reason=%s elapsed_ms=%s",
+                document.id,
+                exc,
+                _elapsed_ms(started),
+            )
             self._mark_failed(document.id)
             raise IngestionError("Vector storage failed") from exc
+        logger.info(
+            "ingestion stage=vectors_stored document_id=%s vectors=%s elapsed_ms=%s",
+            document.id,
+            len(records),
+            _elapsed_ms(started),
+        )
 
         document.status = DocumentStatus.COMPLETED
         document.chunk_count = len(chunk_rows)
         self._session.commit()
+        logger.info(
+            "ingestion stage=completed document_id=%s chunks=%s elapsed_ms=%s",
+            document.id,
+            document.chunk_count,
+            _elapsed_ms(started),
+        )
         return document
 
     def _extract_text(self, extension: str, content: bytes) -> str:

@@ -111,6 +111,7 @@ def test_txt_upload_persists_metadata_chunks_and_vectors(tmp_path: Path) -> None
     body = response.json()
     assert body["status"] == "completed"
     assert body["chunk_count"] >= 1
+    assert body["processing_seconds"] >= 0
     assert len(store.records) == body["chunk_count"]
 
     detail = request(application, "GET", f"/api/v1/documents/{body['document_id']}")

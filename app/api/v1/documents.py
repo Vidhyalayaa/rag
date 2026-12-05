@@ -1,3 +1,4 @@
+import time
 from typing import Annotated
 from uuid import UUID
 
@@ -22,6 +23,7 @@ async def upload_document(
     service: Annotated[IngestionService, Depends(get_ingestion_service)],
 ) -> DocumentUploadResponse:
     content = await file.read()
+    started = time.perf_counter()
     document = await service.ingest(
         filename=file.filename,
         content_type=file.content_type,
@@ -32,6 +34,7 @@ async def upload_document(
         document_id=document.id,
         status=document.status,
         chunk_count=document.chunk_count,
+        processing_seconds=round(time.perf_counter() - started, 2),
     )
 
 

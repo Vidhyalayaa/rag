@@ -21,6 +21,7 @@ from app.errors import (
     upload_validation_exception_handler,
 )
 from app.ingestion.errors import UploadValidationError
+from app.logging import configure_logging
 from app.middleware import RequestContextMiddleware
 from app.providers.embeddings import EmbeddingProviderError
 from app.providers.subq import SubQProviderError
@@ -33,6 +34,7 @@ from app.startup import validate_runtime_settings
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    configure_logging()
     application_settings = settings if settings is not None else get_settings()
 
     @asynccontextmanager

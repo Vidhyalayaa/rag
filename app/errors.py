@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -11,6 +13,17 @@ from app.schemas.errors import ErrorDetail, ErrorResponse, ValidationIssue
 from app.services.booking import BookingPersistenceError
 from app.services.ingestion import IngestionError
 from app.services.memory import ConversationMemoryError
+
+logger = logging.getLogger("palmmind.errors")
+
+
+def log_failure(exc: BaseException) -> None:
+    chain: list[str] = []
+    current: BaseException | None = exc
+    while current is not None:
+        chain.append(f"{type(current).__name__}: {current}")
+        current = current.__cause__
+    logger.error("request failed: %s", " <- ".join(chain))
 
 
 async def http_exception_handler(
@@ -81,10 +94,11 @@ async def ingestion_exception_handler(
     del request
     if not isinstance(exc, IngestionError):
         raise TypeError("Ingestion handler received an unsupported exception")
+    log_failure(exc)
     response = ErrorResponse(
         error=ErrorDetail(
             code="ingestion_failed",
-            message="Document ingestion failed",
+            message=str(exc),
         )
     )
     return JSONResponse(
@@ -100,6 +114,7 @@ async def provider_exception_handler(
     del request
     if not isinstance(exc, (EmbeddingProviderError, VectorStoreError, SubQProviderError)):
         raise TypeError("Provider handler received an unsupported exception")
+    log_failure(exc)
     response = ErrorResponse(
         error=ErrorDetail(
             code="provider_error",
@@ -119,6 +134,7 @@ async def memory_exception_handler(
     del request
     if not isinstance(exc, ConversationMemoryError):
         raise TypeError("Memory handler received an unsupported exception")
+    log_failure(exc)
     response = ErrorResponse(
         error=ErrorDetail(
             code="memory_unavailable",
@@ -138,6 +154,7 @@ async def booking_persistence_exception_handler(
     del request
     if not isinstance(exc, BookingPersistenceError):
         raise TypeError("Booking handler received an unsupported exception")
+    log_failure(exc)
     response = ErrorResponse(
         error=ErrorDetail(
             code="booking_failed",
