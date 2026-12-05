@@ -3,7 +3,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.ingestion.errors import UploadValidationError
+from app.providers.embeddings import EmbeddingProviderError
+from app.providers.subq import SubQProviderError
+from app.providers.vector_store import VectorStoreError
 from app.schemas.errors import ErrorDetail, ErrorResponse, ValidationIssue
+from app.services.booking import BookingPersistenceError
+from app.services.ingestion import IngestionError
+from app.services.memory import ConversationMemoryError
 
 
 async def http_exception_handler(
@@ -49,5 +56,95 @@ async def request_validation_exception_handler(
     )
     return JSONResponse(
         status_code=422,
+        content=response.model_dump(mode="json", exclude_none=True),
+    )
+
+
+async def upload_validation_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del request
+    if not isinstance(exc, UploadValidationError):
+        raise TypeError("Upload validation handler received an unsupported exception")
+    response = ErrorResponse(error=ErrorDetail(code=exc.code, message=str(exc)))
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=response.model_dump(mode="json", exclude_none=True),
+    )
+
+
+async def ingestion_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del request
+    if not isinstance(exc, IngestionError):
+        raise TypeError("Ingestion handler received an unsupported exception")
+    response = ErrorResponse(
+        error=ErrorDetail(
+            code="ingestion_failed",
+            message="Document ingestion failed",
+        )
+    )
+    return JSONResponse(
+        status_code=502,
+        content=response.model_dump(mode="json", exclude_none=True),
+    )
+
+
+async def provider_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del request
+    if not isinstance(exc, (EmbeddingProviderError, VectorStoreError, SubQProviderError)):
+        raise TypeError("Provider handler received an unsupported exception")
+    response = ErrorResponse(
+        error=ErrorDetail(
+            code="provider_error",
+            message="An upstream provider request failed",
+        )
+    )
+    return JSONResponse(
+        status_code=502,
+        content=response.model_dump(mode="json", exclude_none=True),
+    )
+
+
+async def memory_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del request
+    if not isinstance(exc, ConversationMemoryError):
+        raise TypeError("Memory handler received an unsupported exception")
+    response = ErrorResponse(
+        error=ErrorDetail(
+            code="memory_unavailable",
+            message="Conversation memory is unavailable",
+        )
+    )
+    return JSONResponse(
+        status_code=503,
+        content=response.model_dump(mode="json", exclude_none=True),
+    )
+
+
+async def booking_persistence_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del request
+    if not isinstance(exc, BookingPersistenceError):
+        raise TypeError("Booking handler received an unsupported exception")
+    response = ErrorResponse(
+        error=ErrorDetail(
+            code="booking_failed",
+            message="The booking could not be saved",
+        )
+    )
+    return JSONResponse(
+        status_code=500,
         content=response.model_dump(mode="json", exclude_none=True),
     )

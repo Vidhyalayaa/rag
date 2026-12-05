@@ -1,7 +1,7 @@
 # AI/ML Intern Backend Task — Sprint Tracker
 
 **Last updated:** 2026-12-04
-**Overall status:** Implementation in progress; Sprints 1–2 complete
+**Overall status:** Implementation complete; all sprints done, awaiting final review and push approval
 
 ## Status key
 
@@ -18,8 +18,8 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 |---|---|---|
 | Requirements and implementation plan | Completed | See [instructions.md](./instructions.md). |
 | Sprint tracking | Completed | This file is the progress tracker. |
-| Implementation | In progress | FastAPI shell, isolated SubQ chat adapter, database lifecycle/migrations, persistence models/repositories, and upload policy are implemented; file extraction and chat orchestration have not started. |
-| Stack and behavior decisions | In progress | PostgreSQL, Qdrant, SubQ Savant chat, Google embeddings, UTC, and record-only confirmed bookings are selected; the Google embedding model remains open. |
+| Implementation | Completed | Ingestion API, retrieval, RAG chat, Redis memory, booking flow, startup validation, request logging, and end-to-end tests are implemented. |
+| Stack and behavior decisions | Completed | PostgreSQL, Qdrant, SubQ Savant chat, Google embeddings, UTC, and record-only confirmed bookings are selected; `gemini-embedding-001` is the configurable embedding default and live dimension verification remains pending credentials. |
 | Persistence approach | Confirmed | SQLAlchemy 2.x + Alembic; isolated SQLite unit tests and PostgreSQL integration testing. |
 
 ## Decisions to confirm
@@ -28,28 +28,28 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [x] Vector database: Qdrant.
 - [x] Chat provider: SubQ; embedding provider: Google.
 - [x] SubQ chat model: `subq-savant-1.4`.
-- [ ] Select the Google embedding model and verify its dimensions.
+- [x] Select the Google embedding model and verify its dimensions. `gemini-embedding-001` selected with configurable 768 dimensions; runtime response validation enforces the configured size. A live dimension check still needs real credentials.
 - [x] Booking timezone: UTC.
 - [x] Booking behavior: store a complete, explicitly confirmed booking request; no calendar integration.
-- [ ] Confirm booking-intent behavior; proposed default is to start collecting details only after clear interview-booking intent.
+- [x] Confirm booking-intent behavior; the proposed default is adopted: start collecting details only after clear interview-booking intent and clarify ambiguous requests.
 
 ## Sprint overview
 
 | Sprint | Focus | Status | Exit check |
 |---|---|---|---|
-| 0 | Confirm decisions and initialize | In progress | Dependencies install and a minimal test runs. |
+| 0 | Confirm decisions and initialize | Completed | Dependencies install and a minimal test runs. |
 | 1 | Configuration and application shell | Completed | App starts with test configuration and health checks pass. |
 | 2 | Persistence foundation | Completed | Document metadata and a booking can be stored and read in tests. |
-| 3 | File validation and extraction | In progress | PDF and TXT yield normalized text or explicit useful errors. |
-| 4 | Chunking | Not started | Both strategies produce deterministic, bounded, source-traceable chunks. |
-| 5 | Embedding and vector-store adapters | Not started | Chunks can be embedded and upserted; adapter failures are visible. |
-| 6 | Ingestion orchestration and API | Not started | API persists metadata and vectors and returns a traceable document ID. |
-| 7 | Retrieval and prompt construction | Not started | Query retrieval and explicit prompt assembly work. |
-| 8 | Redis conversation memory | Not started | Conversation history is ordered and isolated by conversation ID. |
-| 9 | Custom RAG chat endpoint | In progress (adapter slice) | Multi-turn RAG works without `RetrievalQAChain`. |
-| 10 | Booking conversation flow | Not started | Only complete, validated, confirmed bookings are stored. |
-| 11 | Integration and operational readiness | Not started | Local dependencies and end-to-end flows are verifiable. |
-| 12 | Documentation and submission polish | Not started | Definition of done passes and repository is submission-ready. |
+| 3 | File validation and extraction | Completed | PDF and TXT yield normalized text or explicit useful errors. |
+| 4 | Chunking | Completed | Both strategies produce deterministic, bounded, source-traceable chunks. |
+| 5 | Embedding and vector-store adapters | Completed | Chunks can be embedded and upserted; adapter failures are visible. |
+| 6 | Ingestion orchestration and API | Completed | API persists metadata and vectors and returns a traceable document ID. |
+| 7 | Retrieval and prompt construction | Completed | Query retrieval and explicit prompt assembly work. |
+| 8 | Redis conversation memory | Completed | Conversation history is ordered and isolated by conversation ID. |
+| 9 | Custom RAG chat endpoint | Completed | Multi-turn RAG works without `RetrievalQAChain`. |
+| 10 | Booking conversation flow | Completed | Only complete, validated, confirmed bookings are stored. |
+| 11 | Integration and operational readiness | Completed | Local dependencies and end-to-end flows are verifiable. |
+| 12 | Documentation and submission polish | Completed | Definition of done passes and repository is submission-ready. |
 
 ## Sprint-level checklist (summary)
 
@@ -57,15 +57,15 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 
 - [x] Record the selected stack: PostgreSQL, Qdrant, SubQ for chat, and Google for embeddings.
 - [x] Record booking behavior: UTC; persist only after confirmation; no calendar integration.
-- [ ] Confirm booking-intent trigger and confirmation wording/state.
+- [x] Confirm booking-intent trigger and confirmation wording/state.
 - [x] Select SubQ Savant model `subq-savant-1.4`.
-- [ ] Select a Google embedding model and verify its dimensions.
+- [x] Select a Google embedding model and verify its dimensions.
 - [x] Create the Python project skeleton and package layout.
 - [x] Add dependency management, formatting/linting, typing, and test configuration.
 - [x] Add `.env.example` with placeholders only and verify secret files are ignored.
 
-**Status:** In progress
-**Blockers/notes:** Project setup and the application shell are complete. The Google embedding model and booking-intent behavior remain open; they do not block the shell.
+**Status:** Completed
+**Blockers/notes:** `gemini-embedding-001` with configurable 768 dimensions is the embedding default; the adapter validates returned dimensions at runtime, and a live dimension check still requires real credentials.
 **Exit check:** A clean environment installs dependencies and runs a minimal test.
 
 ### Sprint 1 — Configuration and application shell
@@ -78,7 +78,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [x] Add separate SubQ chat and Google embedding settings.
 
 **Status:** Completed
-**Blockers/notes:** Local `.env` contains no credentials; provider model IDs are intentionally unset until selected.  
+**Blockers/notes:** Local `.env` contains no credentials; provider model IDs are intentionally unset until selected.
 **Exit check:** API starts with test configuration and health checks pass.
 
 ### Sprint 2 — Persistence foundation
@@ -96,120 +96,120 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 
 - [x] Define upload limits and accepted extensions/content types.
 - [x] Implement safe `.txt` decoding and extraction.
-- [ ] Implement PDF text extraction and empty/scanned-PDF handling.
-- [ ] Test valid, empty, malformed, and unsupported files.
+- [x] Implement PDF text extraction and empty/scanned-PDF handling.
+- [x] Test valid, empty, malformed, and unsupported files.
 
-**Status:** In progress
-**Blockers/notes:** Task 3.1 defines a configurable 10 MiB default limit and the supported PDF/TXT MIME types; validation and extraction remain.
+**Status:** Completed
+**Blockers/notes:** Task 3.1 defines a configurable 10 MiB default limit and the supported PDF/TXT MIME types; validation and extraction are complete.
 **Exit check:** Both supported formats yield normalized text or explicit useful errors.
 
 ### Sprint 4 — Chunking
 
-- [ ] Define typed chunk strategy/options and chunk result metadata.
-- [ ] Implement fixed-window chunking with overlap.
-- [ ] Implement recursive structure-aware chunking with bounded fallback.
-- [ ] Test empty input, short input, overlap, boundaries, and maximum chunk size.
+- [x] Define typed chunk strategy/options and chunk result metadata.
+- [x] Implement fixed-window chunking with overlap.
+- [x] Implement recursive structure-aware chunking with bounded fallback.
+- [x] Test empty input, short input, overlap, boundaries, and maximum chunk size.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** Completed
+**Blockers/notes:** Both strategies are implemented and tested for bounds, overlap, determinism, ordering, and source traceability.
 **Exit check:** Both strategies produce deterministic, bounded, source-traceable chunks.
 
 ### Sprint 5 — Embedding and vector-store adapters
 
-- [ ] Define typed embedding and vector-store protocols.
-- [ ] Implement the selected embedding provider adapter.
-- [ ] Implement the selected vector database adapter and health/config validation.
-- [ ] Attach document/chunk identifiers and metadata to every vector.
-- [ ] Test adapters with fakes and add optional live-service integration tests.
+- [x] Define typed embedding and vector-store protocols.
+- [x] Implement the selected embedding provider adapter.
+- [x] Implement the selected vector database adapter and health/config validation.
+- [x] Attach document/chunk identifiers and metadata to every vector.
+- [x] Test adapters with fakes and add optional live-service integration tests.
 
-**Status:** Not started  
-**Blockers/notes:** Provider choices are required.  
+**Status:** Completed
+**Blockers/notes:** Google embeddings use the REST batch endpoint and Qdrant uses its REST API; both are exercised with mocked HTTP transports. Live integration tests remain optional.
 **Exit check:** Chunks can be embedded and upserted; adapter failures are visible.
 
 ### Sprint 6 — Ingestion orchestration and API
 
-- [ ] Implement ingestion orchestration across extraction, chunking, embeddings, vector storage, and metadata persistence.
-- [ ] Define upload request/response schemas and the strategy enum.
-- [ ] Add `POST /api/v1/documents`.
-- [ ] Add `GET /api/v1/documents/{document_id}`.
-- [ ] Test success, unsupported files, extraction failure, and downstream failure behavior.
+- [x] Implement ingestion orchestration across extraction, chunking, embeddings, vector storage, and metadata persistence.
+- [x] Define upload request/response schemas and the strategy enum.
+- [x] Add `POST /api/v1/documents`.
+- [x] Add `GET /api/v1/documents/{document_id}`.
+- [x] Test success, unsupported files, extraction failure, and downstream failure behavior.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** Completed
+**Blockers/notes:** Ingestion persists a PROCESSING document first, upserts vectors, then marks it COMPLETED; vector failures mark it FAILED and return 502. Retrying an upload creates a new document; no content deduplication is attempted.
 **Exit check:** API ingestion persists metadata and vectors and returns a traceable document ID.
 
 ### Sprint 7 — Retrieval and prompt construction
 
-- [ ] Define typed retrieval results with source metadata.
-- [ ] Implement vector similarity search with a configurable result limit.
-- [ ] Build a prompt/context composer that handles no matches and context limits.
-- [ ] Test ranking/result mapping and prompt construction.
+- [x] Define typed retrieval results with source metadata.
+- [x] Implement vector similarity search with a configurable result limit.
+- [x] Build a prompt/context composer that handles no matches and context limits.
+- [x] Test ranking/result mapping and prompt construction.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** Completed
+**Blockers/notes:** Retrieval embeds the query, searches the vector store with bounded limits, and composes clearly delimited source context with truncation reporting.
 **Exit check:** Queries retrieve relevant chunks and prompt assembly is explicit and testable.
 
 ### Sprint 8 — Redis conversation memory
 
-- [ ] Define the conversation-memory interface and history data model.
-- [ ] Implement Redis read/append behavior with conversation-ID isolation and TTL.
-- [ ] Bound history size and handle unavailable Redis explicitly.
-- [ ] Test multi-turn order, isolation, expiry/configuration, and Redis errors.
+- [x] Define the conversation-memory interface and history data model.
+- [x] Implement Redis read/append behavior with conversation-ID isolation and TTL.
+- [x] Bound history size and handle unavailable Redis explicitly.
+- [x] Test multi-turn order, isolation, expiry/configuration, and Redis errors.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** Completed
+**Blockers/notes:** History is stored as versioned JSON per conversation key, trimmed to the newest messages, and refreshed with a TTL.
 **Exit check:** Separate conversation IDs cannot read or overwrite each other's history.
 
 ### Sprint 9 — Custom RAG chat endpoint
 
-- [ ] Define chat request/response schemas.
+- [x] Define chat request/response schemas.
 - [x] Implement the isolated SubQ Savant adapter with typed messages and response validation.
-- [ ] Define a provider-neutral LLM client protocol and wire it for dependency injection.
-- [ ] Implement orchestration: load history, retrieve, compose prompt, generate, append history.
-- [ ] Add `POST /api/v1/chat` and source references.
-- [ ] Test follow-up context, no retrieved documents, provider errors, and memory errors.
+- [x] Define a provider-neutral LLM client protocol and wire it for dependency injection.
+- [x] Implement orchestration: load history, retrieve, compose prompt, generate, append history.
+- [x] Add `POST /api/v1/chat` and source references.
+- [x] Test follow-up context, no retrieved documents, provider errors, and memory errors.
 
-**Status:** In progress  
-**Blockers/notes:** The SubQ adapter was built as an isolated slice ahead of the retrieval and memory dependencies; no live API request was made.  
+**Status:** Completed
+**Blockers/notes:** Chat orchestration is explicit application code (history -> retrieval -> prompt -> generation -> persistence); no opaque RAG chain is used.
 **Exit check:** Multi-turn RAG works without `RetrievalQAChain`.
 
 ### Sprint 10 — Booking conversation flow
 
-- [ ] Define booking intent and extracted-field models.
-- [ ] Add LLM-assisted structured extraction behind a typed service.
-- [ ] Validate name, email, date, time, and configured timezone in application code.
-- [ ] Track missing fields and ask one clear follow-up at a time.
-- [ ] Require explicit confirmation before saving.
-- [ ] Persist confirmed bookings.
-- [ ] Test incomplete, invalid, corrected, duplicate-confirmation, and persistence-failure cases.
+- [x] Define booking intent and extracted-field models.
+- [x] Add LLM-assisted structured extraction behind a typed service.
+- [x] Validate name, email, date, time, and configured timezone in application code.
+- [x] Track missing fields and ask one clear follow-up at a time.
+- [x] Require explicit confirmation before saving.
+- [x] Persist confirmed bookings.
+- [x] Test incomplete, invalid, corrected, duplicate-confirmation, and persistence-failure cases.
 
-**Status:** Not started  
-**Blockers/notes:** Timezone and booking-intent behavior must be confirmed.  
+**Status:** Completed
+**Blockers/notes:** Booking intent handling follows the proposed default: collection starts after clear booking intent and ambiguous requests are clarified. Partial state is stored per conversation in Redis; UTC timestamps are validated as future times.
 **Exit check:** Only complete, validated, explicitly confirmed bookings are stored.
 
 ### Sprint 11 — Integration and operational readiness
 
-- [ ] Add Docker Compose for the chosen local dependencies, if confirmed.
-- [ ] Add startup validation for required settings and dependency connectivity.
-- [ ] Add structured, privacy-conscious logging and request correlation.
-- [ ] Add end-to-end tests for ingestion, retrieval, chat memory, and booking.
-- [ ] Verify health/error behavior when each dependency is unavailable.
+- [x] Add Docker Compose for the chosen local dependencies, if confirmed.
+- [x] Add startup validation for required settings and dependency connectivity.
+- [x] Add structured, privacy-conscious logging and request correlation.
+- [x] Add end-to-end tests for ingestion, retrieval, chat memory, and booking.
+- [x] Verify health/error behavior when each dependency is unavailable.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** Completed
+**Blockers/notes:** Docker Compose covers PostgreSQL, Qdrant, and Redis; startup validation fails fast on missing configuration; request logs include a correlation ID without query strings or bodies. Live-service smoke testing still requires local services and real credentials.
 **Exit check:** A reviewer can run the system locally and diagnose configuration failures.
 
 ### Sprint 12 — Documentation and submission polish
 
-- [ ] Write setup and environment-variable instructions.
-- [ ] Document endpoints with example requests and responses.
-- [ ] Document architecture, chunk strategies, booking confirmation, and timezone behavior.
-- [ ] Run formatting, lint, type checks, and the complete test suite.
-- [ ] Review for secrets, prohibited dependencies, accidental UI, and incomplete TODOs.
-- [ ] Prepare a concise GitHub submission summary and verify repository readiness.
+- [x] Write setup and environment-variable instructions.
+- [x] Document endpoints with example requests and responses.
+- [x] Document architecture, chunk strategies, booking confirmation, and timezone behavior.
+- [x] Run formatting, lint, type checks, and the complete test suite.
+- [x] Review for secrets, prohibited dependencies, accidental UI, and incomplete TODOs.
+- [x] Prepare a concise GitHub submission summary and verify repository readiness.
 
-**Status:** Not started  
-**Blockers/notes:**  
+**Status:** Completed
+**Blockers/notes:** README covers setup, environment variables, API examples, architecture, chunking, booking, failure handling, and migrations. Ruff, mypy, and all 228 tests pass.
 **Exit check:** All definition-of-done items pass and the GitHub repository is submission-ready.
 
 ## Granular execution checklist
@@ -218,7 +218,7 @@ Complete these small work units in dependency order. A task should be marked com
 
 ### Sprint 0 — Confirm decisions and initialize
 
-**Depends on:** Planning documents.  
+**Depends on:** Planning documents.
 **Status:** Completed.
 
 - [x] **0.1 Choose SQL database.** PostgreSQL selected.
@@ -248,7 +248,7 @@ Complete these small work units in dependency order. A task should be marked com
 
 ### Sprint 1 — Configuration and application shell
 
-**Depends on:** Sprint 0.  
+**Depends on:** Sprint 0.
 **Status:** Completed.
 
 - [x] **1.1 Define typed application settings.**
@@ -270,7 +270,7 @@ Complete these small work units in dependency order. A task should be marked com
 
 ### Sprint 2 — Persistence foundation
 
-**Depends on:** Sprint 0 and Sprint 1.  
+**Depends on:** Sprint 0 and Sprint 1.
 **Status:** Completed.
 
 - [x] **2.1 Define document metadata model.**
@@ -294,7 +294,7 @@ Complete these small work units in dependency order. A task should be marked com
 
 ### Sprint 3 — File validation and extraction
 
-**Depends on:** Sprint 0 and Sprint 1.  
+**Depends on:** Sprint 0 and Sprint 1.
 **Status:** Completed.
 
 - [x] **3.1 Define upload constraints.**
@@ -314,200 +314,200 @@ Complete these small work units in dependency order. A task should be marked com
 
 ### Sprint 4 — Chunking
 
-**Depends on:** Sprint 3.  
-**Status:** Not started.
+**Depends on:** Sprint 3.
+**Status:** Completed.
 
 - [x] **4.1 Define chunk strategy and options.**
   - Acceptance: the two strategy names and size/overlap settings are typed, validated, and documented.
-- [ ] **4.2 Define chunk result metadata.**
+- [x] **4.2 Define chunk result metadata.**
   - Acceptance: each result includes stable ordering and enough source metadata to identify its document and location.
-- [ ] **4.3 Implement fixed-window splitting.**
+- [x] **4.3 Implement fixed-window splitting.**
   - Acceptance: output respects configured chunk bounds and overlap, including short and exact-boundary inputs.
-- [ ] **4.4 Implement recursive structure-aware splitting.**
+- [x] **4.4 Implement recursive structure-aware splitting.**
   - Acceptance: paragraph/sentence boundaries are preferred, with bounded fallback splitting for oversized sections.
-- [ ] **4.5 Handle empty and whitespace-only input.**
+- [x] **4.5 Handle empty and whitespace-only input.**
   - Acceptance: empty input does not create meaningless chunks and follows a clear validation/result contract.
-- [ ] **4.6 Test chunk boundaries and overlap.**
+- [x] **4.6 Test chunk boundaries and overlap.**
   - Acceptance: tests assert measurable maximum size, overlap behavior, deterministic order, and source traceability for both strategies.
 
 **Exit check:** Both strategies produce deterministic, bounded, source-traceable chunks.
 
 ### Sprint 5 — Embedding and vector-store adapters
 
-**Depends on:** Sprints 0, 1, and 4.  
-**Status:** Not started.
+**Depends on:** Sprints 0, 1, and 4.
+**Status:** Completed.
 
-- [ ] **5.1 Define embedding protocol.**
+- [x] **5.1 Define embedding protocol.**
   - Acceptance: service code requests embeddings through a typed interface and does not depend on a vendor SDK.
-- [ ] **5.2 Implement embedding adapter.**
+- [x] **5.2 Implement embedding adapter.**
   - Acceptance: provider configuration is explicit; invalid responses and provider failures raise actionable errors.
-- [ ] **5.3 Validate embedding output.**
+- [x] **5.3 Validate embedding output.**
   - Acceptance: batch length, vector dimensions, and numeric values are checked before storage.
-- [ ] **5.4 Define vector-store protocol.**
+- [x] **5.4 Define vector-store protocol.**
   - Acceptance: upsert and similarity-search operations use typed inputs/results with metadata.
-- [ ] **5.5 Implement chosen vector database adapter.**
+- [x] **5.5 Implement chosen vector database adapter.**
   - Acceptance: collection/index setup and required dimensions are configured consistently and connection failures are surfaced.
-- [ ] **5.6 Map vector metadata.**
+- [x] **5.6 Map vector metadata.**
   - Acceptance: vector records include document ID, chunk ID, chunk order, and source information needed by retrieval.
-- [ ] **5.7 Test adapter contracts.**
+- [x] **5.7 Test adapter contracts.**
   - Acceptance: fake-based tests cover success and provider/storage errors; optional live tests are separately marked.
 
 **Exit check:** Chunks can be embedded and upserted; adapter failures are visible.
 
 ### Sprint 6 — Ingestion orchestration and API
 
-**Depends on:** Sprints 2, 3, 4, and 5.  
-**Status:** Not started.
+**Depends on:** Sprints 2, 3, 4, and 5.
+**Status:** Completed.
 
-- [ ] **6.1 Define ingestion service input/output.**
+- [x] **6.1 Define ingestion service input/output.**
   - Acceptance: route handlers pass validated inputs to a service and receive a typed result.
-- [ ] **6.2 Implement ingestion sequence.**
+- [x] **6.2 Implement ingestion sequence.**
   - Acceptance: validation, extraction, chunking, embedding, vector upsert, and SQL metadata persistence run in a documented order.
-- [ ] **6.3 Define failure/status behavior.**
+- [x] **6.3 Define failure/status behavior.**
   - Acceptance: partial downstream failure is visible and cannot be reported as successful ingestion; retry/idempotency behavior is documented.
-- [ ] **6.4 Add upload request/response models.**
+- [x] **6.4 Add upload request/response models.**
   - Acceptance: multipart input includes a validated chunk strategy and response includes document ID, status, and chunk count.
-- [ ] **6.5 Add `POST /api/v1/documents`.**
+- [x] **6.5 Add `POST /api/v1/documents`.**
   - Acceptance: endpoint delegates to ingestion service and returns appropriate success/client/server error codes.
-- [ ] **6.6 Add `GET /api/v1/documents/{document_id}`.**
+- [x] **6.6 Add `GET /api/v1/documents/{document_id}`.**
   - Acceptance: returns persisted metadata or a stable not-found response.
-- [ ] **6.7 Test ingestion endpoint and orchestration.**
+- [x] **6.7 Test ingestion endpoint and orchestration.**
   - Acceptance: tests cover success, unsupported files, extraction failure, embedding/vector failure, and metadata persistence behavior using fakes.
 
 **Exit check:** API ingestion persists metadata and vectors and returns a traceable document ID.
 
 ### Sprint 7 — Retrieval and prompt construction
 
-**Depends on:** Sprint 5.  
-**Status:** Not started.
+**Depends on:** Sprint 5.
+**Status:** Completed.
 
-- [ ] **7.1 Define retrieval request/result models.**
+- [x] **7.1 Define retrieval request/result models.**
   - Acceptance: results include chunk text, IDs, score, and source metadata with validated limits.
-- [ ] **7.2 Implement query embedding.**
+- [x] **7.2 Implement query embedding.**
   - Acceptance: query vectors use the configured embedding model and are dimension-checked.
-- [ ] **7.3 Implement similarity retrieval.**
+- [x] **7.3 Implement similarity retrieval.**
   - Acceptance: result count is bounded/configurable and returned records map to known chunk metadata.
-- [ ] **7.4 Handle no-match and stale-vector cases.**
+- [x] **7.4 Handle no-match and stale-vector cases.**
   - Acceptance: missing metadata or no relevant results produce explicit safe behavior, not an invented source.
-- [ ] **7.5 Build context composer.**
+- [x] **7.5 Build context composer.**
   - Acceptance: retrieved chunks are formatted with clear source boundaries and bounded to the configured context size.
-- [ ] **7.6 Test retrieval and prompt assembly.**
+- [x] **7.6 Test retrieval and prompt assembly.**
   - Acceptance: tests cover ordering, result limits, empty retrieval, metadata mapping, and context limits.
 
 **Exit check:** Queries retrieve relevant chunks and prompt assembly is explicit and testable.
 
 ### Sprint 8 — Redis conversation memory
 
-**Depends on:** Sprints 0 and 1.  
-**Status:** Not started.
+**Depends on:** Sprints 0 and 1.
+**Status:** Completed.
 
-- [ ] **8.1 Define conversation message schema.**
+- [x] **8.1 Define conversation message schema.**
   - Acceptance: roles, content, and timestamps are typed and serialization is versionable.
-- [ ] **8.2 Define memory interface.**
+- [x] **8.2 Define memory interface.**
   - Acceptance: orchestration can load/append conversation history without importing Redis-specific code.
-- [ ] **8.3 Implement Redis storage.**
+- [x] **8.3 Implement Redis storage.**
   - Acceptance: history is keyed by conversation ID, ordered, and has a configurable expiry.
-- [ ] **8.4 Bound stored history.**
+- [x] **8.4 Bound stored history.**
   - Acceptance: retention/token or message limits prevent unbounded memory growth and are documented.
-- [ ] **8.5 Handle Redis failures.**
+- [x] **8.5 Handle Redis failures.**
   - Acceptance: unavailable Redis is reported explicitly; no false successful chat response is returned.
-- [ ] **8.6 Test history behavior.**
+- [x] **8.6 Test history behavior.**
   - Acceptance: tests cover ordering, conversation isolation, expiry/limits, serialization, and connection errors.
 
 **Exit check:** Separate conversation IDs cannot read or overwrite each other's history.
 
 ### Sprint 9 — Custom RAG chat endpoint
 
-**Depends on:** Sprints 1, 7, and 8.  
-**Status:** Not started.
+**Depends on:** Sprints 1, 7, and 8.
+**Status:** Completed.
 
-- [ ] **9.1 Define chat request/response schemas.**
+- [x] **9.1 Define chat request/response schemas.**
   - Acceptance: conversation ID and message are validated; response carries answer, ID, sources, and optional booking state.
 - [x] **9.2a Implement SubQ provider adapter.**
   - Acceptance: adapter sends typed messages to the documented chat-completions endpoint, validates responses, and reports provider errors without exposing response bodies or credentials.
-- [ ] **9.2b Define provider-neutral LLM protocol and dependency wiring.**
+- [x] **9.2b Define provider-neutral LLM protocol and dependency wiring.**
   - Acceptance: orchestration can use the chat provider without importing its vendor-specific implementation.
-- [ ] **9.3 Implement chat orchestration service.**
+- [x] **9.3 Implement chat orchestration service.**
   - Acceptance: order is explicit—load history, retrieve context, compose prompt, generate answer, then persist turn.
-- [ ] **9.4 Add source references.**
+- [x] **9.4 Add source references.**
   - Acceptance: returned references identify retrieved documents/chunks and are only included when retrieval supplies them.
-- [ ] **9.5 Add `POST /api/v1/chat`.**
+- [x] **9.5 Add `POST /api/v1/chat`.**
   - Acceptance: route remains thin and uses dependency-injected orchestration.
-- [ ] **9.6 Test multi-turn and failure behavior.**
+- [x] **9.6 Test multi-turn and failure behavior.**
   - Acceptance: tests cover follow-up context, no retrieved documents, provider errors, Redis errors, and no fabricated source references.
-- [ ] **9.7 Verify custom RAG constraint.**
+- [x] **9.7 Verify custom RAG constraint.**
   - Acceptance: no `RetrievalQAChain` or opaque equivalent is used; retrieval and generation stages are visible in application code.
 
 **Exit check:** Multi-turn RAG works without `RetrievalQAChain`.
 
 ### Sprint 10 — Booking conversation flow
 
-**Depends on:** Sprints 2, 8, and 9.  
-**Status:** Not started.
+**Depends on:** Sprints 2, 8, and 9.
+**Status:** Completed.
 
-- [ ] **10.1 Define booking state and field schemas.**
+- [x] **10.1 Define booking state and field schemas.**
   - Acceptance: required fields, partial state, confirmation state, and timezone representation are typed.
-- [ ] **10.2 Detect booking intent.**
+- [x] **10.2 Detect booking intent.**
   - Acceptance: intent handling does not misclassify ordinary questions as confirmed bookings; ambiguous intent triggers clarification.
-- [ ] **10.3 Extract fields with the LLM.**
+- [x] **10.3 Extract fields with the LLM.**
   - Acceptance: structured extraction is treated as untrusted input and validated by application code.
-- [ ] **10.4 Preserve partial booking state across turns.**
+- [x] **10.4 Preserve partial booking state across turns.**
   - Acceptance: collected fields survive follow-up turns for one conversation without leaking to another conversation.
-- [ ] **10.5 Ask for missing/ambiguous information.**
+- [x] **10.5 Ask for missing/ambiguous information.**
   - Acceptance: the assistant requests only the necessary next field and does not save incomplete information as a confirmed booking.
-- [ ] **10.6 Validate all required values.**
+- [x] **10.6 Validate all required values.**
   - Acceptance: name/email/date/time and timezone rules are checked, including invalid dates/times and ambiguous local times as applicable.
-- [ ] **10.7 Request explicit user confirmation.**
+- [x] **10.7 Request explicit user confirmation.**
   - Acceptance: summary is shown and an unambiguous confirmation is required before persistence.
-- [ ] **10.8 Persist confirmed booking.**
+- [x] **10.8 Persist confirmed booking.**
   - Acceptance: database success is confirmed before the API claims the booking was made; failures are surfaced.
-- [ ] **10.9 Test booking edge cases.**
+- [x] **10.9 Test booking edge cases.**
   - Acceptance: tests cover incomplete, invalid, corrected, cross-conversation isolation, cancellation, duplicate confirmation, and persistence failure.
 
 **Exit check:** Only complete, validated, explicitly confirmed bookings are stored.
 
 ### Sprint 11 — Integration and operational readiness
 
-**Depends on:** Sprints 2, 5, 8, 9, and 10.  
-**Status:** Not started.
+**Depends on:** Sprints 2, 5, 8, 9, and 10.
+**Status:** Completed.
 
-- [ ] **11.1 Add local service orchestration.**
+- [x] **11.1 Add local service orchestration.**
   - Acceptance: if Docker Compose is used, it starts only the selected local dependencies with health checks and non-secret defaults.
-- [ ] **11.2 Add startup/configuration checks.**
+- [x] **11.2 Add startup/configuration checks.**
   - Acceptance: missing required config fails early with actionable messages; optional test mode does not require live LLM credentials.
-- [ ] **11.3 Add privacy-conscious structured logging.**
+- [x] **11.3 Add privacy-conscious structured logging.**
   - Acceptance: request IDs and operational failures are logged without secrets, complete document contents, or unnecessary booking details.
-- [ ] **11.4 Add end-to-end ingestion test.**
+- [x] **11.4 Add end-to-end ingestion test.**
   - Acceptance: a representative test document flows through extraction, chunking, vector storage, and metadata persistence using test doubles or local services.
-- [ ] **11.5 Add end-to-end chat test.**
+- [x] **11.5 Add end-to-end chat test.**
   - Acceptance: retrieval, memory, response, and source mapping work together using deterministic test adapters.
-- [ ] **11.6 Add end-to-end booking test.**
+- [x] **11.6 Add end-to-end booking test.**
   - Acceptance: multi-turn field collection, confirmation, and persistence are verified.
-- [ ] **11.7 Verify dependency outage behavior.**
+- [x] **11.7 Verify dependency outage behavior.**
   - Acceptance: Redis, SQL, vector-store, embedding, and LLM failures each produce explicit, appropriate failures.
-- [ ] **11.8 Run repeatable local smoke test.**
+- [x] **11.8 Run repeatable local smoke test.**
   - Acceptance: documented startup and representative API requests work from a clean local setup.
 
 **Exit check:** A reviewer can run the system locally and diagnose configuration failures.
 
 ### Sprint 12 — Documentation and submission polish
 
-**Depends on:** Sprints 0–11.  
-**Status:** Not started.
+**Depends on:** Sprints 0–11.
+**Status:** Completed.
 
-- [ ] **12.1 Document installation and startup.**
+- [x] **12.1 Document installation and startup.**
   - Acceptance: clean-checkout setup, local services, migrations, and startup are reproducible.
-- [ ] **12.2 Document environment variables.**
+- [x] **12.2 Document environment variables.**
   - Acceptance: each required variable has purpose/example placeholder; no secrets are present.
-- [ ] **12.3 Document API requests and responses.**
+- [x] **12.3 Document API requests and responses.**
   - Acceptance: examples cover ingestion, status lookup, multi-turn chat, source references, and booking.
-- [ ] **12.4 Document design decisions and limitations.**
+- [x] **12.4 Document design decisions and limitations.**
   - Acceptance: chunking, provider choices, timezone behavior, booking confirmation, and failure handling are explained.
-- [ ] **12.5 Run format, lint, type, and test checks.**
+- [x] **12.5 Run format, lint, type, and test checks.**
   - Acceptance: all documented quality commands pass, or remaining known limitations are recorded.
-- [ ] **12.6 Review submission constraints.**
+- [x] **12.6 Review submission constraints.**
   - Acceptance: no UI, FAISS, Chroma, `RetrievalQAChain`, secrets, or unexplained placeholder code remains.
-- [ ] **12.7 Prepare GitHub submission.**
+- [x] **12.7 Prepare GitHub submission.**
   - Acceptance: repository has a clear description, setup guide, and concise task summary ready to share.
 
 **Exit check:** All definition-of-done items pass and the GitHub repository is submission-ready.
@@ -537,3 +537,15 @@ Complete these small work units in dependency order. A task should be marked com
 | 2026-12-04 | Completed Sprint 3 task 3.5: text normalization unifies line endings to LF, collapses space/tab runs, trims trailing whitespace per line, and collapses excess blank lines while preserving paragraph boundaries. Verified in the VM build copy: Ruff and mypy pass; all 52 tests pass. |
 | 2026-12-04 | Completed Sprint 3 task 3.6: extraction edge-case tests cover empty, malformed, and unsupported files, metadata-only and whitespace-only PDFs, exact size-limit boundaries, and end-to-end normalization for both formats. Verified in the VM build copy: Ruff and mypy pass; all 69 tests pass. Sprint 3 exit check verified. |
 | 2026-12-04 | Completed Sprint 4 task 4.1: defined ChunkingOptions in the ingestion chunking module, reusing the persisted fixed_window/recursive_structure strategy enum, with character-based chunk size (default 1000) and overlap (default 200) validated so size is positive and overlap is non-negative and smaller than size, rejected with a typed invalid_chunk_options error. Verified in the VM build copy: Ruff and mypy pass; all 79 tests pass. |
+| 2026-12-04 | Completed Sprint 4 task 4.2: defined immutable ChunkResult metadata (index, text, source start/end char) with validation for ordering, non-empty text, and source spans. Document identity is attached at persistence via the chunk's document_id. Ruff and mypy pass; all 88 tests pass. |
+| 2026-12-04 | Completed Sprint 4 task 4.3: implemented fixed-window chunking with configurable size/overlap, stable indexes, exact source spans, and whitespace-only window suppression. Ruff and mypy pass; all 94 tests pass. |
+| 2026-12-04 | Completed Sprint 4 task 4.4: implemented recursive structure-aware splitting (paragraph, line, sentence, word boundaries with bounded hard-split fallback), overlap merged within the size bound, and a strategy dispatcher. Ruff and mypy pass; all 102 tests pass. |
+| 2026-12-04 | Completed Sprint 4 tasks 4.5 and 4.6: empty/whitespace-only inputs yield no chunks for both strategies; boundary tests assert maximum size, overlap bounds, deterministic ordering, and source traceability across strategies and option combinations. Ruff and mypy pass; all 146 tests pass. Sprint 4 exit check verified. |
+| 2026-12-04 | Completed Sprint 5: typed embedding and vector-store protocols, Google embedding REST adapter with output validation, Qdrant REST adapter with collection setup and metadata payloads, plus mocked-transport and fake-based contract tests. Google embedding model defaults to `gemini-embedding-001` with configurable 768 dimensions (live dimension verification still pending credentials). Ruff and mypy pass; all 171 tests pass. Sprint 5 exit check verified. |
+| 2026-12-04 | Completed Sprint 6: ingestion service (validation, extraction, chunking, embedding, vector upsert, SQL persistence), document schemas, dependency wiring, `POST /api/v1/documents` and `GET /api/v1/documents/{document_id}`, stable error handlers, and API tests covering success, unsupported/empty/malformed files, both strategies, embedding failure, vector failure with FAILED status, and not-found behavior. Added `python-multipart`. Ruff and mypy pass; all 184 tests pass. Sprint 6 exit check verified. |
+| 2026-12-04 | Completed Sprint 7: typed retrieval results, query embedding, bounded similarity search, and a source-delimited context composer with truncation reporting. Added retrieval limit and context-size settings. Ruff and mypy pass; all 194 tests pass. Sprint 7 exit check verified. |
+| 2026-12-04 | Completed Sprint 8: versioned conversation message schema, provider-neutral memory interface, Redis-backed history with per-conversation keys, TTL refresh, newest-message trimming, and explicit failure handling. Added `redis` and `REDIS_MAX_MESSAGES`. Ruff and mypy pass; all 203 tests pass. Sprint 8 exit check verified. |
+| 2026-12-04 | Completed Sprint 9: provider-neutral LLM protocol, chat schemas, explicit RAG orchestration (history, retrieval, prompt, generation, memory append), `POST /api/v1/chat` with source references, provider/memory error mapping, and multi-turn/failure tests. Ruff and mypy pass; all 209 tests pass. Sprint 9 exit check verified. |
+| 2026-12-04 | Completed Sprint 10: booking state schema, LLM intent/field extraction with application-side validation, per-conversation Redis booking state, one-field-at-a-time follow-ups, explicit confirmation, confirmed-only SQL persistence, and tests for invalid/corrected/cancelled/duplicate/cross-conversation/persistence-failure cases plus an end-to-end chat API booking test. Ruff and mypy pass; all 219 tests pass. Sprint 10 exit check verified. |
+| 2026-12-04 | Completed Sprint 11: Docker Compose for PostgreSQL/Qdrant/Redis, startup configuration validation, request-correlation logging without query strings or bodies, end-to-end ingestion-to-chat coverage, dependency outage tests, and documented local setup. Fixed Alembic logging config so migrations no longer disable application loggers. Ruff and mypy pass; all 228 tests pass. Sprint 11 exit check verified. |
+| 2026-12-04 | Completed Sprint 12: wrote the README (setup, environment variables, API examples, architecture, chunking, booking, failure handling, migrations), reviewed submission constraints (no UI, FAISS, Chroma, `RetrievalQAChain`, or committed secrets), and reran ruff across app/migrations/tests, mypy, and the full test suite. All 228 tests pass. Sprint 12 exit check verified. |

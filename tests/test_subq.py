@@ -70,7 +70,7 @@ def test_subq_chat_client_reports_provider_status_without_response_body() -> Non
 
 
 def test_subq_chat_client_requires_a_configured_key() -> None:
-    settings = Settings(_env_file=None)
+    settings = Settings(_env_file=None, subq_api_key=None)
 
     with pytest.raises(SubQConfigurationError, match="SUBQ_API_KEY"):
         SubQChatClient(settings, httpx.AsyncClient())

@@ -1,10 +1,10 @@
 import json
-from typing import Literal
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
 from app.config import Settings
+from app.providers.llm import ChatMessage
 
 
 class SubQConfigurationError(ValueError):
@@ -13,11 +13,6 @@ class SubQConfigurationError(ValueError):
 
 class SubQProviderError(RuntimeError):
     pass
-
-
-class ChatMessage(BaseModel):
-    role: Literal["system", "user", "assistant"]
-    content: str = Field(min_length=1)
 
 
 class _AssistantMessage(BaseModel):
