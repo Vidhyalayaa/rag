@@ -163,6 +163,10 @@ Provider and dependency failures return stable error shapes and never expose cre
 - 502 - embedding, vector-store, LLM, or ingestion provider failures
 - 503 - Redis conversation memory unavailable
 
+## Demo UI (optional)
+
+`ui/` contains an optional Streamlit client (upload, document lookup, chat with sources and booking state). It is a demo frontend only - the backend API works without it. See [ui/README](./ui/README.md).
+
 ## Quality checks
 
 ```bash
