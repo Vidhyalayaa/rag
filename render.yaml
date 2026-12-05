@@ -36,3 +36,5 @@ services:
         sync: false
       - key: GOOGLE_API_KEY
         sync: false
+      - key: PALMMIND_API_KEY
+        sync: false
