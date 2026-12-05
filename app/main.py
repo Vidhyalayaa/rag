@@ -73,11 +73,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await call_next(request)
         expected = application_settings.palmmind_api_key
         provided = request.headers.get("X-API-Key")
-        if (
-            expected is not None
-            and not provided
-            or expected is not None
-            and not hmac.compare_digest(provided, expected.get_secret_value())
+        if expected is not None and (
+            provided is None
+            or not hmac.compare_digest(provided, expected.get_secret_value())
         ):
             return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
         return await call_next(request)
