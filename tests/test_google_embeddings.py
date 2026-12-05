@@ -47,10 +47,12 @@ def test_batch_embedding_request_and_response() -> None:
                 {
                     "model": "models/gemini-embedding-001",
                     "content": {"parts": [{"text": "first"}]},
+                    "outputDimensionality": 4,
                 },
                 {
                     "model": "models/gemini-embedding-001",
                     "content": {"parts": [{"text": "second"}]},
+                    "outputDimensionality": 4,
                 },
             ]
         }

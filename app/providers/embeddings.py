@@ -79,6 +79,7 @@ class GoogleEmbeddingClient:
                         {
                             "model": f"models/{self._model}",
                             "content": {"parts": [{"text": text}]},
+                            "outputDimensionality": self._dimensions,
                         }
                         for text in texts
                     ]
