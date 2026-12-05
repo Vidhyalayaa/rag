@@ -1,0 +1,39 @@
+# Render Blueprint for the PalmMind RAG API (Vidhyalayaa/rag)
+# Native Python environment — no Dockerfile needed.
+# Deploy: Render dashboard -> New -> Blueprint -> connect this repo.
+# Secrets (sync: false) are set in the Render dashboard, not here.
+# DATABASE_URL must use the postgresql+psycopg:// scheme (the app only
+# installs psycopg 3, not psycopg2). Neon gives you postgresql://... — change
+# the scheme to postgresql+psycopg:// and keep the rest, including ?sslmode=require.
+
+services:
+  - type: web
+    name: palmmind-rag-api
+    env: python
+    plan: free
+    region: singapore
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.0
+      - key: ENVIRONMENT
+        value: production
+      - key: GOOGLE_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      # --- Secrets: fill these in on the Render dashboard ---
+      - key: DATABASE_URL
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: SUBQ_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
