@@ -1,14 +1,27 @@
 import os
+import uuid
 
 import httpx
 import streamlit as st
+
 
 try:
     _secret_api_url = st.secrets.get("PALMMIND_API_URL")
 except Exception:
     _secret_api_url = None
 DEFAULT_API_URL = _secret_api_url or os.environ.get("PALMMIND_API_URL", "http://localhost:8010")
-    
+try:
+    _secret_api_key = st.secrets.get("PALMMIND_API_KEY")
+except Exception:
+    _secret_api_key = None
+API_KEY = _secret_api_key or os.environ.get("PALMMIND_API_KEY", "")
+
+
+def api_headers() -> dict[str, str]:
+    """Return the X-API-Key header when a key is configured."""
+    return {"X-API-Key": API_KEY} if API_KEY else {}
+
+
 UPLOAD_TIMEOUT = 600.0
 CHAT_TIMEOUT = 120.0
 REQUEST_TIMEOUT = 30.0
@@ -18,22 +31,21 @@ SUGGESTIONS = [
     "What are the key topics?",
     "I want to book an interview",
 ]
-
 CUSTOM_CSS = """
 <style>
 .block-container { padding-top: 2.2rem; max-width: 1150px; }
 .pm-pill {
-  display: inline-block; padding: 2px 10px; border-radius: 999px;
-  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em;
+display: inline-block; padding: 2px 10px; border-radius: 999px;
+font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em;
 }
 .pm-green { background: rgba(34, 197, 94, 0.16); color: #16a34a; }
 .pm-amber { background: rgba(245, 158, 11, 0.16); color: #d97706; }
 .pm-red { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
 .pm-grey { background: rgba(148, 163, 184, 0.2); color: #64748b; }
 .pm-source {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.78rem; padding: 4px 8px; border-radius: 6px;
-  background: rgba(148, 163, 184, 0.12); margin-bottom: 4px;
+font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+font-size: 0.78rem; padding: 4px 8px; border-radius: 6px;
+background: rgba(148, 163, 184, 0.12); margin-bottom: 4px;
 }
 .pm-hero { font-size: 2.1rem; font-weight: 700; margin-bottom: 0; }
 .pm-sub { color: #64748b; margin-top: 0; }
@@ -97,6 +109,7 @@ def upload_view() -> None:
         with st.spinner("Ingesting document..."):
             response = httpx.post(
                 f"{api_url()}/api/v1/documents",
+                headers=api_headers(),
                 files={
                     "file": (
                         uploaded.name,
@@ -116,14 +129,14 @@ def upload_view() -> None:
                 f"**{uploaded.name}** &nbsp; {pill(payload['status'])}",
                 unsafe_allow_html=True,
             )
-            metrics = st.columns(3)
-            metrics[0].metric("Chunks", payload["chunk_count"])
-            metrics[1].metric("Processing time", f"{payload['processing_seconds']:.1f}s")
-            metrics[2].metric("Document ID", short_id(payload["document_id"]))
-            st.caption("Use the Document view or Chat with this document ID.")
-            st.code(payload["document_id"])
-            with st.expander("Raw response"):
-                st.json(payload)
+        metrics = st.columns(3)
+        metrics[0].metric("Chunks", payload["chunk_count"])
+        metrics[1].metric("Processing time", f"{payload['processing_seconds']:.1f}s")
+        metrics[2].metric("Document ID", short_id(payload["document_id"]))
+        st.caption("Use the Document view or Chat with this document ID.")
+        st.code(payload["document_id"])
+        with st.expander("Raw response"):
+            st.json(payload)
 
 
 def document_view() -> None:
@@ -135,6 +148,7 @@ def document_view() -> None:
     if st.button("Fetch", type="primary", disabled=not document_id.strip()):
         response = httpx.get(
             f"{api_url()}/api/v1/documents/{document_id.strip()}",
+            headers=api_headers(),
             timeout=REQUEST_TIMEOUT,
         )
         if response.is_error:
@@ -146,14 +160,14 @@ def document_view() -> None:
                 f"**{payload['original_filename']}** &nbsp; {pill(payload['status'])}",
                 unsafe_allow_html=True,
             )
-            columns = st.columns(4)
-            columns[0].metric("Chunks", payload["chunk_count"])
-            columns[1].metric("Size", f"{payload['size_bytes'] / 1024:.1f} KB")
-            columns[2].metric("Strategy", payload["chunking_strategy"])
-            columns[3].metric("Type", payload["content_type"])
-            st.caption(f"Created {payload['created_at']} - updated {payload['updated_at']}")
-            with st.expander("Raw metadata"):
-                st.json(payload)
+        columns = st.columns(4)
+        columns[0].metric("Chunks", payload["chunk_count"])
+        columns[1].metric("Size", f"{payload['size_bytes'] / 1024:.1f} KB")
+        columns[2].metric("Strategy", payload["chunking_strategy"])
+        columns[3].metric("Type", payload["content_type"])
+        st.caption(f"Created {payload['created_at']} - updated {payload['updated_at']}")
+        with st.expander("Raw metadata"):
+            st.json(payload)
 
 
 def render_booking(booking: dict) -> None:
@@ -193,12 +207,15 @@ def render_sources(sources: list[dict]) -> None:
 def chat_view() -> None:
     st.subheader("Chat")
     toolbar = st.columns([3, 1])
-    conversation_id = toolbar[0].text_input("Conversation ID", value="demo-1")
+    if "conversation_id" not in st.session_state:
+        st.session_state["conversation_id"] = str(uuid.uuid4())
+    conversation_id = toolbar[0].text_input(
+        "Conversation ID", value=st.session_state["conversation_id"], key="conversation_id"
+    )
     if toolbar[1].button("Clear chat", use_container_width=True):
         st.session_state["messages"] = []
         st.session_state["booking"] = None
         st.rerun()
-
     messages = st.session_state.setdefault("messages", [])
     if not messages:
         st.caption("Ask about your documents or book an interview. Try:")
@@ -208,14 +225,12 @@ def chat_view() -> None:
         for column, suggestion in zip(suggestion_columns, SUGGESTIONS, strict=True):
             if column.button(suggestion, use_container_width=True):
                 pending = suggestion
-
     for message in messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
             render_sources(message.get("sources", []))
     if st.session_state.get("booking"):
         render_booking(st.session_state["booking"])
-
     chat_prompt = st.chat_input("Ask a question or book an interview")
     with st.form("ask_form", clear_on_submit=True):
         question = st.text_input("Ask a question about your documents")
@@ -223,7 +238,6 @@ def chat_view() -> None:
     prompt = pending or chat_prompt or (question.strip() if asked and question.strip() else None)
     if not prompt:
         return
-
     messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
@@ -231,6 +245,7 @@ def chat_view() -> None:
         with st.spinner("Thinking..."):
             response = httpx.post(
                 f"{api_url()}/api/v1/chat",
+                headers=api_headers(),
                 json={"conversation_id": conversation_id, "message": prompt},
                 timeout=CHAT_TIMEOUT,
             )
@@ -262,7 +277,6 @@ st.markdown(
     '<p class="pm-sub">Document ingestion, RAG chat, and interview booking</p>',
     unsafe_allow_html=True,
 )
-
 with st.sidebar:
     st.text_input("Backend URL", value=DEFAULT_API_URL, key="api_url")
     online = backend_online()
@@ -275,7 +289,6 @@ with st.sidebar:
     view = st.radio("View", ["Upload", "Document", "Chat"])
     st.divider()
     st.caption("FastAPI - PostgreSQL - Qdrant - Redis")
-
 if view == "Upload":
     upload_view()
 elif view == "Document":
