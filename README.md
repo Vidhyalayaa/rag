@@ -2,6 +2,15 @@
 
 A typed FastAPI backend for document ingestion and conversational retrieval-augmented generation (RAG) with interview booking.
 
+## What this project does
+
+- Ingests `.pdf` and `.txt` uploads, validates them, extracts and normalizes text.
+- Chunks text with a selectable strategy: `fixed_window` or `recursive_structure`.
+- Embeds chunks with Google embeddings and stores vectors in Qdrant, with document/chunk metadata in PostgreSQL.
+- Answers multi-turn questions with explicit RAG orchestration: Redis history, vector retrieval, context composition, LLM generation.
+- Books interviews through conversation: collects name, email, date, and time, validates them in application code, asks for explicit confirmation, and only then persists the booking.
+- Returns stable error shapes and never silently substitutes fake embeddings, answers, or persistence.
+
 ## Stack
 
 - FastAPI + Pydantic for the API and schemas
@@ -178,7 +187,12 @@ Create a new revision after changing models:
 
 See `migrations/README` for details.
 
-## Notes
+## Notes and limitations
 
-- Tests use SQLite, fake Redis (`fakeredis`), and in-memory fakes for embeddings, vectors, and the LLM; live provider integrations are not exercised by the default test suite.
+- Tests use SQLite, fake Redis (`fakeredis`), and in-memory fakes for embeddings, vectors, and the LLM; live provider integrations are not exercised by the default test suite. The suite contains 229 tests.
+- Embeddings default to `gemini-embedding-001` with 768 dimensions; the dimension is configurable and every response is validated against it.
+- Ingestion is synchronous within the request. Very large documents may need background processing in a production deployment.
+- A failed upload is left visible as a `failed` document; retries create a new document rather than deduplicating content.
+- Booking times are interpreted as UTC only; there is no calendar integration or per-timezone interpretation.
+- There is no authentication or per-user scoping in this backend; it is intended as a service behind a trusted gateway.
 - No UI is included. No FAISS, Chroma, or `RetrievalQAChain` is used; retrieval and prompt assembly are explicit application code.

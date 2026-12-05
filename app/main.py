@@ -39,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         validate_runtime_settings(application_settings)
         engine: Engine = build_engine(application_settings.database_url)
-        http_client = httpx.AsyncClient()
+        http_client = httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0))
         redis_client = Redis.from_url(application_settings.redis_url)
         try:
             application.state.db_engine = engine

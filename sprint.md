@@ -28,7 +28,7 @@ Update the sprint status and task checkboxes as work proceeds. The sprint-level 
 - [x] Vector database: Qdrant.
 - [x] Chat provider: SubQ; embedding provider: Google.
 - [x] SubQ chat model: `subq-savant-1.4`.
-- [x] Select the Google embedding model and verify its dimensions. `gemini-embedding-001` selected with configurable 768 dimensions; runtime response validation enforces the configured size. A live dimension check still needs real credentials.
+- [x] Select the Google embedding model and verify its dimensions. `gemini-embedding-001` verified live on 2026-12-05: the API returned 768 dimensions, matching the configured default.
 - [x] Booking timezone: UTC.
 - [x] Booking behavior: store a complete, explicitly confirmed booking request; no calendar integration.
 - [x] Confirm booking-intent behavior; the proposed default is adopted: start collecting details only after clear interview-booking intent and clarify ambiguous requests.
