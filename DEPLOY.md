@@ -6,7 +6,7 @@ Vercel is not used — it cannot run a persistent FastAPI server or a Streamlit 
 
 ## 1. Files in this repo
 
-- `render.yaml` — Render Blueprint for the API (native Python 3.10, free plan,
+- `render.yaml` — Render Blueprint for the API (native Python 3.11, free plan,
   Singapore region). Build: `pip install -r requirements.txt`. Before each
   deploy it runs `alembic upgrade head` (migrations). Start:
   `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Health check: `/health`.
@@ -53,7 +53,7 @@ SQLAlchemy tries to load `psycopg2` and the app fails to start.
 ## 4. Streamlit Community Cloud
 
 1. New app → this repo → main file `ui/streamlit_app.py`.
-2. It installs from `ui/requirements-ui.txt` (`streamlit`, `httpx`).
+2. It installs from `ui/requirements.txt` (`streamlit`, `httpx`).
 3. Advanced settings → Secrets, add one line:
    `PALMMIND_API_URL = "https://palmmind-rag-api.onrender.com"`
    (use the real Render URL once the API is live). The sidebar "Backend URL"
