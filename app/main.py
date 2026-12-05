@@ -2,7 +2,6 @@ import hmac
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
