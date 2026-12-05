@@ -3,7 +3,12 @@ import os
 import httpx
 import streamlit as st
 
-DEFAULT_API_URL = os.environ.get("PALMMIND_API_URL", "http://localhost:8010")
+try:
+    _secret_api_url = st.secrets.get("PALMMIND_API_URL")
+except Exception:
+    _secret_api_url = None
+DEFAULT_API_URL = _secret_api_url or os.environ.get("PALMMIND_API_URL", "http://localhost:8010")
+    
 UPLOAD_TIMEOUT = 600.0
 CHAT_TIMEOUT = 120.0
 REQUEST_TIMEOUT = 30.0
