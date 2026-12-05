@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,6 +15,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "PalmMind AI Backend"
+    palmmind_api_key: SecretStr | None = None
     environment: Literal["development", "test", "production"] = "development"
     api_v1_prefix: str = "/api/v1"
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/palmmind"
@@ -34,7 +36,6 @@ class Settings(BaseSettings):
     retrieval_max_limit: int = Field(default=20, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
     redis_ttl_seconds: int = Field(default=86_400, gt=0)
-    redis_max_messages: int = Field(default=20, gt=0)
 
 
 @lru_cache
