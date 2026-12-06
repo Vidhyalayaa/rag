@@ -5,10 +5,11 @@ from typing import Annotated
 from uuid import uuid4
 
 import httpx
-from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from redis.asyncio import Redis
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -16,10 +17,8 @@ from starlette.responses import Response
 
 from app.api.dependencies import get_chat_service, get_ingestion_service
 from app.api.v1.router import router as v1_router
-from app.db.models.document import ChunkingStrategy
-from app.services.chat import ChatService
-from app.services.ingestion import IngestionService
 from app.config import Settings, get_settings
+from app.db.models.document import ChunkingStrategy
 from app.db.session import build_engine, build_session_factory
 from app.errors import (
     booking_persistence_exception_handler,
@@ -36,11 +35,41 @@ from app.middleware import RequestContextMiddleware
 from app.providers.embeddings import EmbeddingProviderError
 from app.providers.subq import SubQProviderError
 from app.providers.vector_store import VectorStoreError
+from app.schemas.chat import PublicAskRequest
 from app.schemas.health import HealthResponse
 from app.services.booking import BookingPersistenceError
-from app.services.ingestion import IngestionError
+from app.services.chat import ChatService
+from app.services.ingestion import IngestionError, IngestionService
 from app.services.memory import ConversationMemoryError
 from app.startup import validate_runtime_settings
+
+
+def invalid_ask_payload(message: str) -> RequestValidationError:
+    return RequestValidationError(
+        [{"type": "value_error", "loc": ("body",), "msg": message, "input": None}]
+    )
+
+
+async def parse_public_ask_request(request: Request) -> PublicAskRequest:
+    """Read an /ask payload from a JSON body or form fields."""
+    if request.headers.get("content-type", "").startswith("application/json"):
+        try:
+            body = await request.json()
+        except ValueError as exc:
+            raise invalid_ask_payload("Invalid JSON body") from exc
+        if not isinstance(body, dict):
+            raise invalid_ask_payload("JSON body must be an object")
+        data = body
+    else:
+        form = await request.form()
+        data = {
+            "question": form.get("question", ""),
+            "conversation_id": form.get("conversation_id", ""),
+        }
+    try:
+        return PublicAskRequest.model_validate(data)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors()) from exc
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -150,12 +179,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.post("/ask", tags=["public"])
     async def ask(
-        question: Annotated[str, Form(min_length=1)],
+        request: Request,
         service: Annotated[ChatService, Depends(get_chat_service)],
-        conversation_id: Annotated[str, Form()] = "",
     ) -> dict[str, object]:
-        conversation = conversation_id.strip() or f"public-{uuid4()}"
-        turn = await service.chat(conversation, question)
+        payload = await parse_public_ask_request(request)
+        conversation = payload.conversation_id.strip() or f"public-{uuid4()}"
+        turn = await service.chat(conversation, payload.question)
         return {
             "answer": turn.answer,
             "conversation_id": conversation,
