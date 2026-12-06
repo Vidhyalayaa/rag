@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from uuid import uuid4
 
 import httpx
@@ -31,30 +32,53 @@ def make_store(transport: httpx.MockTransport, dimensions: int = DIMENSIONS) -> 
 
 
 def test_ensure_ready_keeps_an_existing_collection() -> None:
+    collection = f"documents-{uuid4()}"
+
     def respond(request: httpx.Request) -> httpx.Response:
-        assert request.method == "GET"
-        assert str(request.url) == "http://qdrant.test:6333/collections/documents"
+        if request.method == "GET":
+            assert str(request.url) == f"http://qdrant.test:6333/collections/{collection}"
+            return httpx.Response(200, json={"result": {}})
+        assert request.method == "PUT"
+        assert str(request.url.copy_with(query=None)) == (
+            f"http://qdrant.test:6333/collections/{collection}/index"
+        )
+        assert request.url.params["wait"] == "true"
+        assert json.loads(request.content) == {
+            "field_name": "document_id",
+            "field_schema": "keyword",
+        }
         return httpx.Response(200, json={"result": {}})
 
     async def run() -> None:
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-            await QdrantVectorStore(make_settings(), client, DIMENSIONS).ensure_ready()
+            store = QdrantVectorStore(
+                make_settings(qdrant_collection=collection), client, DIMENSIONS
+            )
+            await store.ensure_ready()
 
     asyncio.run(run())
 
 
 def test_ensure_ready_creates_a_missing_collection() -> None:
+    collection = f"documents-{uuid4()}"
+
     def respond(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
         if request.method == "GET":
             return httpx.Response(404)
+        if path.endswith("/index"):
+            return httpx.Response(200, json={"result": {}})
         assert request.method == "PUT"
-        assert str(request.url) == "http://qdrant.test:6333/collections/documents"
+        assert str(request.url) == f"http://qdrant.test:6333/collections/{collection}"
         assert json.loads(request.content) == {"vectors": {"size": 4, "distance": "Cosine"}}
         return httpx.Response(200, json={"result": True})
 
     async def run() -> None:
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-            await QdrantVectorStore(make_settings(), client, DIMENSIONS).ensure_ready()
+            store = QdrantVectorStore(
+                make_settings(qdrant_collection=collection), client, DIMENSIONS
+            )
+            await store.ensure_ready()
 
     asyncio.run(run())
 
@@ -221,6 +245,155 @@ def test_http_error_is_reported_without_body() -> None:
         asyncio.run(run())
 
     assert "private detail" not in str(error.value)
+
+
+def test_list_by_document_scrolls_all_pages() -> None:
+    document_id = uuid4()
+    first_chunk = uuid4()
+    second_chunk = uuid4()
+    collection = f"documents-{uuid4()}"
+    offsets: list[object] = []
+
+    def point(chunk_id: object, chunk_index: int) -> dict[str, object]:
+        return {
+            "id": str(chunk_id),
+            "payload": {
+                "document_id": str(document_id),
+                "chunk_id": str(chunk_id),
+                "chunk_index": chunk_index,
+                "source_start_char": chunk_index * 10,
+                "source_end_char": chunk_index * 10 + 5,
+                "text": f"text-{chunk_index}",
+            },
+        }
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == (
+            f"http://qdrant.test:6333/collections/{collection}/points/scroll"
+        )
+        body = json.loads(request.content)
+        assert body["filter"] == {
+            "must": [{"key": "document_id", "match": {"value": str(document_id)}}]
+        }
+        assert body["with_payload"] is True
+        assert body["with_vector"] is False
+        offsets.append(body.get("offset"))
+        if "offset" not in body:
+            return httpx.Response(
+                200,
+                json={
+                    "result": {
+                        "points": [point(first_chunk, 0)],
+                        "next_page_offset": 42,
+                    }
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "result": {
+                    "points": [point(second_chunk, 1)],
+                    "next_page_offset": None,
+                }
+            },
+        )
+
+    async def run() -> list:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            store = QdrantVectorStore(
+                make_settings(qdrant_collection=collection), client, DIMENSIONS
+            )
+            return await store.list_by_document(document_id)
+
+    matches = asyncio.run(run())
+
+    assert offsets == [None, 42]
+    assert [match.chunk_id for match in matches] == [first_chunk, second_chunk]
+    assert [match.chunk_index for match in matches] == [0, 1]
+
+
+def test_list_by_document_creates_missing_index_and_retries() -> None:
+    document_id = uuid4()
+    chunk_id = uuid4()
+    collection = f"documents-{uuid4()}"
+    scroll_calls = 0
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        nonlocal scroll_calls
+        if request.url.path.endswith("/index"):
+            assert request.method == "PUT"
+            assert json.loads(request.content) == {
+                "field_name": "document_id",
+                "field_schema": "keyword",
+            }
+            return httpx.Response(200, json={"result": {}})
+        assert request.url.path.endswith("/points/scroll")
+        scroll_calls += 1
+        if scroll_calls == 1:
+            return httpx.Response(
+                400,
+                json={
+                    "status": {
+                        "error": 'Bad request: Index required but not found for "document_id"'
+                    }
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "result": {
+                    "points": [
+                        {
+                            "id": str(chunk_id),
+                            "payload": {
+                                "document_id": str(document_id),
+                                "chunk_id": str(chunk_id),
+                                "chunk_index": 0,
+                                "source_start_char": 0,
+                                "source_end_char": 5,
+                                "text": "chunk",
+                            },
+                        }
+                    ],
+                    "next_page_offset": None,
+                }
+            },
+        )
+
+    async def run() -> list:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            store = QdrantVectorStore(
+                make_settings(qdrant_collection=collection), client, DIMENSIONS
+            )
+            return await store.list_by_document(document_id)
+
+    matches = asyncio.run(run())
+
+    assert scroll_calls == 2
+    assert matches[0].chunk_id == chunk_id
+
+
+def test_list_by_document_logs_the_qdrant_error_body(caplog: pytest.LogCaptureFixture) -> None:
+    document_id = uuid4()
+    collection = f"documents-{uuid4()}"
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        del request
+        return httpx.Response(400, text='{"status": {"error": "malformed filter"}}')
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            store = QdrantVectorStore(
+                make_settings(qdrant_collection=collection), client, DIMENSIONS
+            )
+            await store.list_by_document(document_id)
+
+    with caplog.at_level(logging.ERROR, logger="palmmind.vector_store"):
+        with pytest.raises(VectorStoreError, match="scroll by document_id") as error:
+            asyncio.run(run())
+
+    assert "malformed filter" in caplog.text
+    assert "malformed filter" not in str(error.value)
 
 
 def test_requires_a_collection_name() -> None:

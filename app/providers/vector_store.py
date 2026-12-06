@@ -1,10 +1,16 @@
-from typing import Protocol
+import logging
+from typing import NoReturn, Protocol
 from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.config import Settings
+
+logger = logging.getLogger("palmmind.vector_store")
+
+DOCUMENT_ID_FIELD = "document_id"
+_indexed_collections: set[tuple[str, str]] = set()
 
 
 class VectorStoreConfigurationError(ValueError):
@@ -133,7 +139,40 @@ class QdrantVectorStore:
         except httpx.RequestError as exc:
             raise VectorStoreError("Could not reach the Qdrant service") from exc
         if response.is_error:
-            raise VectorStoreError(f"Qdrant returned HTTP {response.status_code}")
+            self._raise_qdrant_error("collection setup", response)
+        await self._ensure_document_index()
+
+    async def _ensure_document_index(self, force: bool = False) -> None:
+        """Qdrant refuses filters on unindexed payload fields, so index document_id."""
+        key = (self._url, self._collection)
+        if not force and key in _indexed_collections:
+            return
+        try:
+            response = await self._http_client.put(
+                f"{self._url}/collections/{self._collection}/index",
+                params={"wait": "true"},
+                headers=self._headers(),
+                json={"field_name": DOCUMENT_ID_FIELD, "field_schema": "keyword"},
+            )
+        except httpx.RequestError as exc:
+            raise VectorStoreError("Could not reach the Qdrant service") from exc
+        if response.is_error and "already exists" not in response.text.lower():
+            self._raise_qdrant_error("document_id payload index creation", response)
+        _indexed_collections.add(key)
+
+    def _raise_qdrant_error(self, operation: str, response: httpx.Response) -> NoReturn:
+        body = response.text.strip()
+        if len(body) > 1000:
+            body = body[:1000] + "..."
+        logger.error(
+            "Qdrant %s failed: HTTP %s body=%s",
+            operation,
+            response.status_code,
+            body or "(empty body)",
+        )
+        raise VectorStoreError(
+            f"Qdrant returned HTTP {response.status_code} during {operation}"
+        )
 
     async def upsert(self, records: list[VectorRecord]) -> None:
         if not records:
@@ -153,7 +192,7 @@ class QdrantVectorStore:
         except httpx.RequestError as exc:
             raise VectorStoreError("Could not reach the Qdrant service") from exc
         if response.is_error:
-            raise VectorStoreError(f"Qdrant returned HTTP {response.status_code}")
+            self._raise_qdrant_error("upsert", response)
 
     async def search(
         self,
@@ -179,7 +218,7 @@ class QdrantVectorStore:
         except httpx.RequestError as exc:
             raise VectorStoreError("Could not reach the Qdrant service") from exc
         if response.is_error:
-            raise VectorStoreError(f"Qdrant returned HTTP {response.status_code}")
+            self._raise_qdrant_error("vector search", response)
 
         try:
             payload = _QdrantQueryResponse.model_validate(response.json())
@@ -190,25 +229,23 @@ class QdrantVectorStore:
     async def list_by_document(self, document_id: UUID) -> list[VectorMatch]:
         matches: list[VectorMatch] = []
         offset: str | int | None = None
+        retried_index = False
         while True:
-            body: dict[str, object] = {
-                "filter": self._document_filter(document_id),
-                "limit": 256,
-                "with_payload": True,
-                "with_vector": False,
-            }
-            if offset is not None:
-                body["offset"] = offset
-            try:
-                response = await self._http_client.post(
-                    f"{self._url}/collections/{self._collection}/points/scroll",
-                    headers=self._headers(),
-                    json=body,
+            response = await self._scroll(document_id, offset)
+            if (
+                response.status_code == httpx.codes.BAD_REQUEST
+                and not retried_index
+                and "index" in response.text.lower()
+            ):
+                logger.warning(
+                    "Qdrant refused the document_id filter; creating the payload "
+                    "index and retrying the scroll"
                 )
-            except httpx.RequestError as exc:
-                raise VectorStoreError("Could not reach the Qdrant service") from exc
+                await self._ensure_document_index(force=True)
+                retried_index = True
+                continue
             if response.is_error:
-                raise VectorStoreError(f"Qdrant returned HTTP {response.status_code}")
+                self._raise_qdrant_error("scroll by document_id", response)
             try:
                 payload = _QdrantScrollResponse.model_validate(response.json())
             except (ValueError, ValidationError) as exc:
@@ -218,6 +255,28 @@ class QdrantVectorStore:
             if offset is None:
                 break
         return matches
+
+    async def _scroll(
+        self,
+        document_id: UUID,
+        offset: str | int | None,
+    ) -> httpx.Response:
+        body: dict[str, object] = {
+            "filter": self._document_filter(document_id),
+            "limit": 256,
+            "with_payload": True,
+            "with_vector": False,
+        }
+        if offset is not None:
+            body["offset"] = offset
+        try:
+            return await self._http_client.post(
+                f"{self._url}/collections/{self._collection}/points/scroll",
+                headers=self._headers(),
+                json=body,
+            )
+        except httpx.RequestError as exc:
+            raise VectorStoreError("Could not reach the Qdrant service") from exc
 
     def _document_filter(self, document_id: UUID) -> dict[str, object]:
         return {"must": [{"key": "document_id", "match": {"value": str(document_id)}}]}
