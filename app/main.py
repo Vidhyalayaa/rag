@@ -1,17 +1,24 @@
 import hmac
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Annotated
+from uuid import uuid4
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
+from app.api.dependencies import get_chat_service, get_ingestion_service
 from app.api.v1.router import router as v1_router
+from app.db.models.document import ChunkingStrategy
+from app.services.chat import ChatService
+from app.services.ingestion import IngestionService
 from app.config import Settings, get_settings
 from app.db.session import build_engine, build_session_factory
 from app.errors import (
@@ -68,8 +75,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def require_api_key(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """Require a matching X-API-Key header on every route except /health."""
-        if request.url.path == "/health":
+        """Require a matching X-API-Key header on every route except the public ones."""
+        if request.url.path in {"/health", "/", "/upload_pdf", "/ask"}:
             return await call_next(request)
         expected = application_settings.palmmind_api_key
         provided = request.headers.get("X-API-Key")
@@ -113,6 +120,56 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health(request: Request) -> HealthResponse:
         del request
         return HealthResponse()
+
+    @application.get("/", tags=["health"])
+    async def root() -> dict[str, object]:
+        return {
+            "status": "ok",
+            "service": application_settings.app_name,
+            "endpoints": ["/upload_pdf", "/ask", "/health"],
+        }
+
+    @application.post("/upload_pdf", tags=["public"])
+    async def upload_pdf(
+        file: Annotated[UploadFile, File()],
+        service: Annotated[IngestionService, Depends(get_ingestion_service)],
+    ) -> dict[str, object]:
+        content = await file.read()
+        document = await service.ingest(
+            filename=file.filename,
+            content_type=file.content_type,
+            content=content,
+            strategy=ChunkingStrategy.RECURSIVE_STRUCTURE,
+        )
+        return {
+            "message": "PDF uploaded and processed",
+            "document_id": str(document.id),
+            "chunk_count": document.chunk_count,
+            "status": document.status,
+        }
+
+    @application.post("/ask", tags=["public"])
+    async def ask(
+        question: Annotated[str, Form(min_length=1)],
+        service: Annotated[ChatService, Depends(get_chat_service)],
+        conversation_id: Annotated[str, Form()] = "",
+    ) -> dict[str, object]:
+        conversation = conversation_id.strip() or f"public-{uuid4()}"
+        turn = await service.chat(conversation, question)
+        return {
+            "answer": turn.answer,
+            "conversation_id": conversation,
+            "sources": [str(source.chunk_id) for source in turn.sources],
+        }
+
+    # CORS must wrap everything (including error responses) for browser calls.
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     return application
 
