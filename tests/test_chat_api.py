@@ -1,6 +1,6 @@
 import asyncio
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import fakeredis.aioredis
 import httpx
@@ -47,7 +47,9 @@ class FailingVectorStore:
     async def upsert(self, records: list) -> None:
         raise VectorStoreError("secret storage detail")
 
-    async def search(self, vector: list[float], limit: int) -> list:
+    async def search(
+            self, vector: list[float], limit: int, document_id: UUID | None = None
+        ) -> list:
         raise VectorStoreError("secret storage detail")
 
 

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from uuid import UUID
 
 from app.providers.llm import ChatMessage, LLMClient
 from app.schemas.booking import BookingInfo
@@ -62,7 +63,12 @@ class ChatService:
         self._max_history_messages = max_history_messages
         self._booking = booking
 
-    async def chat(self, conversation_id: str, message: str) -> ChatTurn:
+    async def chat(
+        self,
+        conversation_id: str,
+        message: str,
+        document_id: UUID | None = None,
+    ) -> ChatTurn:
         if not message.strip():
             raise ValueError("The chat message cannot be empty")
 
@@ -82,7 +88,7 @@ class ChatService:
                 )
                 return ChatTurn(answer=outcome.reply, sources=[], booking=outcome.info)
 
-        results = await self._retrieval.retrieve(message)
+        results = await self._retrieval.retrieve(message, document_id=document_id)
         context = self._retrieval.compose_context(results)
         prompt = self._build_prompt(history, context.text, message)
         answer = await self._llm.complete(prompt)

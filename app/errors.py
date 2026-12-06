@@ -11,6 +11,7 @@ from app.providers.subq import SubQProviderError
 from app.providers.vector_store import VectorStoreError
 from app.schemas.errors import ErrorDetail, ErrorResponse, ValidationIssue
 from app.services.booking import BookingPersistenceError
+from app.services.document_tools import DocumentToolsError
 from app.services.ingestion import IngestionError
 from app.services.memory import ConversationMemoryError
 
@@ -163,5 +164,19 @@ async def booking_persistence_exception_handler(
     )
     return JSONResponse(
         status_code=500,
+        content=response.model_dump(mode="json", exclude_none=True),
+    )
+
+
+async def document_tools_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    del request
+    if not isinstance(exc, DocumentToolsError):
+        raise TypeError("Document tools handler received an unsupported exception")
+    response = ErrorResponse(error=ErrorDetail(code=exc.code, message=str(exc)))
+    return JSONResponse(
+        status_code=exc.status_code,
         content=response.model_dump(mode="json", exclude_none=True),
     )

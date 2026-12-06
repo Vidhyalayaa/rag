@@ -42,7 +42,14 @@ class VectorStore(Protocol):
 
     async def upsert(self, records: list[VectorRecord]) -> None: ...
 
-    async def search(self, vector: list[float], limit: int) -> list[VectorMatch]: ...
+    async def search(
+        self,
+        vector: list[float],
+        limit: int,
+        document_id: UUID | None = None,
+    ) -> list[VectorMatch]: ...
+
+    async def list_by_document(self, document_id: UUID) -> list[VectorMatch]: ...
 
 
 class _QdrantPoint(BaseModel):
@@ -63,6 +70,26 @@ class _QdrantQueryResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     result: _QdrantQueryResult
+
+
+class _QdrantScrollPoint(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    payload: dict[str, object] = Field(default_factory=dict)
+
+
+class _QdrantScrollResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    points: list[_QdrantScrollPoint]
+    next_page_offset: str | int | None = None
+
+
+class _QdrantScrollResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    result: _QdrantScrollResult
 
 
 class QdrantVectorStore:
@@ -128,18 +155,26 @@ class QdrantVectorStore:
         if response.is_error:
             raise VectorStoreError(f"Qdrant returned HTTP {response.status_code}")
 
-    async def search(self, vector: list[float], limit: int) -> list[VectorMatch]:
+    async def search(
+        self,
+        vector: list[float],
+        limit: int,
+        document_id: UUID | None = None,
+    ) -> list[VectorMatch]:
         if limit <= 0:
             raise ValueError("Search limit must be positive")
         if len(vector) != self._dimensions:
             raise VectorStoreError(
                 f"Query vector has {len(vector)} dimensions; expected {self._dimensions}"
             )
+        body: dict[str, object] = {"query": vector, "limit": limit, "with_payload": True}
+        if document_id is not None:
+            body["filter"] = self._document_filter(document_id)
         try:
             response = await self._http_client.post(
                 f"{self._url}/collections/{self._collection}/points/query",
                 headers=self._headers(),
-                json={"query": vector, "limit": limit, "with_payload": True},
+                json=body,
             )
         except httpx.RequestError as exc:
             raise VectorStoreError("Could not reach the Qdrant service") from exc
@@ -151,6 +186,41 @@ class QdrantVectorStore:
         except (ValueError, ValidationError) as exc:
             raise VectorStoreError("Qdrant returned an invalid query response") from exc
         return [self._match(point) for point in payload.result.points]
+
+    async def list_by_document(self, document_id: UUID) -> list[VectorMatch]:
+        matches: list[VectorMatch] = []
+        offset: str | int | None = None
+        while True:
+            body: dict[str, object] = {
+                "filter": self._document_filter(document_id),
+                "limit": 256,
+                "with_payload": True,
+                "with_vector": False,
+            }
+            if offset is not None:
+                body["offset"] = offset
+            try:
+                response = await self._http_client.post(
+                    f"{self._url}/collections/{self._collection}/points/scroll",
+                    headers=self._headers(),
+                    json=body,
+                )
+            except httpx.RequestError as exc:
+                raise VectorStoreError("Could not reach the Qdrant service") from exc
+            if response.is_error:
+                raise VectorStoreError(f"Qdrant returned HTTP {response.status_code}")
+            try:
+                payload = _QdrantScrollResponse.model_validate(response.json())
+            except (ValueError, ValidationError) as exc:
+                raise VectorStoreError("Qdrant returned an invalid scroll response") from exc
+            matches.extend(self._scroll_match(point) for point in payload.result.points)
+            offset = payload.result.next_page_offset
+            if offset is None:
+                break
+        return matches
+
+    def _document_filter(self, document_id: UUID) -> dict[str, object]:
+        return {"must": [{"key": "document_id", "match": {"value": str(document_id)}}]}
 
     def _point(self, record: VectorRecord) -> dict[str, object]:
         return {
@@ -167,11 +237,21 @@ class QdrantVectorStore:
         }
 
     def _match(self, point: _QdrantPoint) -> VectorMatch:
-        payload = point.payload
+        return self._payload_match(point.id, point.score, point.payload)
+
+    def _scroll_match(self, point: _QdrantScrollPoint) -> VectorMatch:
+        return self._payload_match(point.id, 0.0, point.payload)
+
+    def _payload_match(
+        self,
+        point_id: str,
+        score: float,
+        payload: dict[str, object],
+    ) -> VectorMatch:
         try:
             return VectorMatch(
-                id=point.id,
-                score=point.score,
+                id=point_id,
+                score=score,
                 document_id=UUID(str(payload["document_id"])),
                 chunk_id=UUID(str(payload["chunk_id"])),
                 chunk_index=int(str(payload["chunk_index"])),

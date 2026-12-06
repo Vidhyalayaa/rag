@@ -17,6 +17,7 @@ from app.services.booking import (
     SqlBookingStore,
 )
 from app.services.chat import ChatService
+from app.services.document_tools import DocumentToolsService
 from app.services.ingestion import IngestionService
 from app.services.memory import ConversationMemory, RedisConversationMemory
 from app.services.retrieval import RetrievalService
@@ -125,4 +126,18 @@ def get_chat_service(
         llm=llm,
         max_history_messages=settings.redis_max_messages,
         booking=booking,
+    )
+
+
+def get_document_tools_service(
+    session: Annotated[Session, Depends(get_db)],
+    vector_store: Annotated[VectorStore, Depends(get_vector_store)],
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> DocumentToolsService:
+    return DocumentToolsService(
+        session=session,
+        vector_store=vector_store,
+        llm=llm,
+        context_max_chars=settings.document_tools_max_chars,
     )

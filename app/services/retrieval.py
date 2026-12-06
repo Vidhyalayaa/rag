@@ -50,7 +50,12 @@ class RetrievalService:
         self._max_limit = max_limit
         self._context_max_chars = context_max_chars
 
-    async def retrieve(self, query: str, limit: int | None = None) -> list[RetrievalResult]:
+    async def retrieve(
+        self,
+        query: str,
+        limit: int | None = None,
+        document_id: UUID | None = None,
+    ) -> list[RetrievalResult]:
         if not query.strip():
             raise ValueError("The retrieval query cannot be empty")
         if limit is not None and limit <= 0:
@@ -58,7 +63,9 @@ class RetrievalService:
 
         effective_limit = min(limit if limit is not None else self._default_limit, self._max_limit)
         vectors = await self._embedding_client.embed_texts([query])
-        matches = await self._vector_store.search(vectors[0], effective_limit)
+        matches = await self._vector_store.search(
+            vectors[0], effective_limit, document_id=document_id
+        )
         return [self._to_result(match) for match in matches]
 
     def compose_context(self, results: list[RetrievalResult]) -> ComposedContext:

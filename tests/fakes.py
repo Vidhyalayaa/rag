@@ -53,27 +53,50 @@ class InMemoryVectorStore:
         for record in records:
             self.records[record.id] = record
 
-    async def search(self, vector: list[float], limit: int) -> list[VectorMatch]:
+    async def search(
+        self,
+        vector: list[float],
+        limit: int,
+        document_id: UUID | None = None,
+    ) -> list[VectorMatch]:
         if not self.ready:
             raise RuntimeError("Vector store is not ready")
 
         def score(record: VectorRecord) -> float:
             return sum(left * right for left, right in zip(vector, record.vector, strict=False))
 
-        ranked = sorted(self.records.values(), key=score, reverse=True)[:limit]
-        return [
-            VectorMatch(
-                id=record.id,
-                score=score(record),
-                document_id=record.document_id,
-                chunk_id=record.chunk_id,
-                chunk_index=record.chunk_index,
-                source_start_char=record.source_start_char,
-                source_end_char=record.source_end_char,
-                text=record.text,
-            )
-            for record in ranked
+        records = [
+            record
+            for record in self.records.values()
+            if document_id is None or record.document_id == document_id
         ]
+        ranked = sorted(records, key=score, reverse=True)[:limit]
+        return [self._match(record, score(record)) for record in ranked]
+
+    async def list_by_document(self, document_id: UUID) -> list[VectorMatch]:
+        if not self.ready:
+            raise RuntimeError("Vector store is not ready")
+        records = sorted(
+            (
+                record
+                for record in self.records.values()
+                if record.document_id == document_id
+            ),
+            key=lambda record: record.chunk_index,
+        )
+        return [self._match(record, 0.0) for record in records]
+
+    def _match(self, record: VectorRecord, score: float) -> VectorMatch:
+        return VectorMatch(
+            id=record.id,
+            score=score,
+            document_id=record.document_id,
+            chunk_id=record.chunk_id,
+            chunk_index=record.chunk_index,
+            source_start_char=record.source_start_char,
+            source_end_char=record.source_end_char,
+            text=record.text,
+        )
 
 
 def make_vector_record(

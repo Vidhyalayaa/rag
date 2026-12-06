@@ -1,5 +1,5 @@
 import asyncio
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -174,7 +174,9 @@ def test_vector_store_errors_are_propagated() -> None:
         async def upsert(self, records: list) -> None:
             return None
 
-        async def search(self, vector: list[float], limit: int) -> list:
+        async def search(
+            self, vector: list[float], limit: int, document_id: UUID | None = None
+        ) -> list:
             raise VectorStoreError("storage unavailable")
 
     async def run() -> None:

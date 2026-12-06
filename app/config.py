@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     retrieval_default_limit: int = Field(default=5, gt=0)
     retrieval_max_limit: int = Field(default=20, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
+    document_tools_max_chars: int = Field(default=24_000, gt=0)
     redis_ttl_seconds: int = Field(default=86_400, gt=0)
     redis_max_messages: int = Field(default=20, gt=0)
 
